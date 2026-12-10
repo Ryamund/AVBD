@@ -1,0 +1,222 @@
+[
+  {
+    "path": "deliveries/AVBD-P1-Processing-List-Deployment-20261210.zip",
+    "kind": "file",
+    "bytes": 58815
+  },
+  {
+    "path": "deliveries/AVBD-P1-Processing-List-Hotfix-20261210.zip",
+    "kind": "file",
+    "bytes": 284643
+  },
+  {
+    "path": "deliveries/AVBD-Processing-List-ReadOnly-Diagnosis-20261210.zip",
+    "kind": "file",
+    "bytes": 96370
+  },
+  {
+    "path": "deliveries/AVBD-Processing-List-ReadOnly-Diagnosis-Final-20261210.zip",
+    "kind": "file",
+    "bytes": 96515
+  },
+  {
+    "path": "deliveries/AVBD-QualityGate-Step04C-1-20261205.zip",
+    "kind": "file",
+    "bytes": 259905
+  },
+  {
+    "path": "deliveries/D1-DeletionDecoupling",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/Native-Release-Test-Environment-Review-20261209",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/P1-Processing-List-Deployment-20261210",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/P1-Processing-List-Hotfix-20261210",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/Processing-List-ReadOnly-Diagnosis-20261210",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Release-Closure",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step02",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step02.1",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step03",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step03A",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step03B",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step04A",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step04B",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step04C-1",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/QualityGate-Step04C-1A",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WorkspaceGovernance-Phase02A",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WorkspaceGovernance-Phase02B",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WorkspaceGovernance-Phase02C",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WorkspaceGovernance-Phase03",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WorkspaceGovernance-Phase03-Landing",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WorkspaceGovernance-Step01",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP00-Authoritative-Evidence-Recovery",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP00-Closure-01",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP00-Maintenance-Baseline-01",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP00-Maintenance-Baseline-Closure-02",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP00-Maintenance-Baseline-Closure-03",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-01-Data-Safety-and-External-Side-Effect-Audit",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-02-Closure-01",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-02-Closure-02",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-02-Closure-03",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-02-Closure-03-Audit-Supplement",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-02-Closure-03-Audit-Supplement-02",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-02-NTFS-Identity-and-Deletion-Authorization",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-03-Audit-Fix-01",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-03-Audit-Fix-02",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-03-Audit-Fix-03",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-03-AVBD-Independent-Task-Cancellation",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-Checkpoint-01",
+    "kind": "directory",
+    "bytes": null
+  },
+  {
+    "path": "deliveries/WP10-Checkpoint-01-Fix-01",
+    "kind": "directory",
+    "bytes": null
+  }
+]

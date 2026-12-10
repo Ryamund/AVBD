@@ -1,0 +1,354 @@
+{
+  "at": "2026-12-10T19:57:22.417376+08:00",
+  "repository": "C:\\Users\\Administrator\\Desktop\\AVBD\\workspaces\\AVBD-P1-Processing-List-20261210",
+  "release": "D:\\Applications\\AVBD-ControlCenter\\releases\\ebc9eea3b6434357ba3c05f69327af89",
+  "manifest": {
+    "schemaVersion": 2,
+    "buildId": "ebc9eea3b6434357ba3c05f69327af89",
+    "version": "1.0.19",
+    "sourceDigest": "8aceffa417b9904c0e04538f19b1a61d066a4114eaa5cd75449ced3a74d1d6a9",
+    "payloadDigest": "fd6acfcbcff4ba5558d0988bf87ea59e63ceae03e3ef48ac975f8aa2bdd77b26",
+    "configHash": "785f4793023bfa6528031d7444bb468bde4b5ef0f75a75bda5ea465cc2ecd193",
+    "source": ".avbd/source",
+    "program": "AVBD.ControlCenter.exe",
+    "files": [
+      {
+        "path": "AVBD.ControlCenter.deps.json",
+        "sha256": "35afab85aea4133d73f5e1cea794fe1e65a535e78da374c1429e13e25f2ea1bd"
+      },
+      {
+        "path": "AVBD.ControlCenter.dll",
+        "sha256": "1fc30d8b943cb88630f3cda80f781e4dbb5b454214f92ae0a5fcbe3562bf7e74"
+      },
+      {
+        "path": "AVBD.ControlCenter.exe",
+        "sha256": "a17bbc3d43a1f582e79c0ccb0e9cbeb10f4b1f27a76d7b93a47c6c83c722958e"
+      },
+      {
+        "path": "AVBD.ControlCenter.pdb",
+        "sha256": "c92e07c347df3d7f78bb5780dfe0c4be7a5828a2d983ff4e48f07f6c2157b9dd"
+      },
+      {
+        "path": "AVBD.ControlCenter.runtimeconfig.json",
+        "sha256": "96bc2946dff8790400d652ec7f8de7bb043e954980d59470c112788b68a1fbd3"
+      },
+      {
+        "path": "runtime/AvbdDetachedProcess.cs",
+        "sha256": "7c9541ce056a4d3a35f77391f5be357fbcf6df063753f9a37a9d877d57c96b7c"
+      },
+      {
+        "path": "runtime/Control.ps1",
+        "sha256": "7fb2d99f4a4e7ea41371643058bac16f7fc2ddca06b3472b1caa211c7f4fed98"
+      },
+      {
+        "path": "runtime/Intake.ps1",
+        "sha256": "1054e9bdd96f12c017a8d1f106ff977cb52d82832e5f32beb7c1404d326e51ea"
+      },
+      {
+        "path": "runtime/Library.ps1",
+        "sha256": "a0100adbc032738348d9078bf0a281a9ccebf7cca500fb300e1db8e0e7aaf9f4"
+      },
+      {
+        "path": "runtime/Recovery.ps1",
+        "sha256": "8dc94ccfa5251499d833da056c5ef9a3066d0928b90c1ab57c28045ac33c70fd"
+      },
+      {
+        "path": "runtime/Send-AmaneInterrupt.ps1",
+        "sha256": "cc6afbb7ea70d35cbdef3254ef566296b07d57b52d417c399d87b4f77a361865"
+      },
+      {
+        "path": "runtime/TaskCancellation.ps1",
+        "sha256": "bb016891865e976efbfc169040ce33681fe7cf78194e7b535175b60089c5fa87"
+      },
+      {
+        "path": "runtime/Thunder.ps1",
+        "sha256": "cf78a04311e1fa772ccd9cdc31716b2b682da4ba9a5132d70237d5fd968c98b8"
+      },
+      {
+        "path": "runtime/Viewing.ps1",
+        "sha256": "21d0b74051e9657280be351c43f8e58f4236717d92277bfe743d3c4a2e44a075"
+      },
+      {
+        "path": "runtime/Watch-Library.ps1",
+        "sha256": "7037c5aa1bfc8a8ce4293388b36ebd787e093cba85da2b4eea8180ce5fea36d7"
+      },
+      {
+        "path": "runtime/Workbench.ps1",
+        "sha256": "dc35f0411f3b63deb05e184781e464c322ba2a67cd85fcabec5354517a59a635"
+      },
+      {
+        "path": "runtime/amane-avdb-download/plugin.py",
+        "sha256": "e6244f0231207f35ba83d29c83c4649e6ce421e5b26c33bdb99b9208e04794ed"
+      },
+      {
+        "path": "runtime/amane_deletion_api.py",
+        "sha256": "2eba7f5d5266ee7ecf40cc0caf791fb7c24427aca6e54045884b685ae24d5741"
+      },
+      {
+        "path": "runtime/deletion_batch.py",
+        "sha256": "a8039b74da1976ea0253d20ffde266b77f48b2329a21e0d064facf28066156d1"
+      },
+      {
+        "path": "runtime/deletion_catalog.py",
+        "sha256": "020a4b9d31200e9b8112e02b87bce44fe3b4232f241d824f970d05eab2be157c"
+      },
+      {
+        "path": "runtime/deletion_identity.py",
+        "sha256": "10427d33d41ec865e46fb755bab0e76a2ccbbefba2629fd2ca9b59fb6b2b02cb"
+      },
+      {
+        "path": "runtime/deletion_ntfs.py",
+        "sha256": "6e5e3a05cfa37213755aaad127036402377bff314790d66bebe159642d24ece8"
+      },
+      {
+        "path": "runtime/deletion_provenance.py",
+        "sha256": "7532c61ece31a49ba765083d4169eb84f69781cba8703db04f4c9382883b3da4"
+      },
+      {
+        "path": "runtime/download_instance.py",
+        "sha256": "efea648bbb6488f63a7a72f2928a9b1d9ef4e6a137513adf50c7bafa2123dc4e"
+      },
+      {
+        "path": "runtime/film_deletion.py",
+        "sha256": "152124c7c23187e34471825cf8e19b710721e5b4598aa119c62b45a07a0731a4"
+      },
+      {
+        "path": "runtime/historical-test-hashes.json",
+        "sha256": "c03d83ce5726af291d22d69f0914255091863722ab2e3bc0ca603ab51e2e4adf"
+      },
+      {
+        "path": "runtime/intake_link.py",
+        "sha256": "58a3cba2cb79693130cb7cf5c625c1719fdbe1af8b8f25c8a119b5e867b1113d"
+      },
+      {
+        "path": "runtime/local_media.py",
+        "sha256": "3a19441ad6f61dd647cea965519d2d2c2b590628f1b2f716159312e78d27deb4"
+      },
+      {
+        "path": "runtime/manual_intake.py",
+        "sha256": "3abf9bb0725651c2811eab1e963b8c348be26e9fddb6477bcf92b74a7939d157"
+      },
+      {
+        "path": "runtime/manual_recovery.py",
+        "sha256": "729299de88930eaaa63c7fdf33f80007989de03736433830afa144b92aa027fb"
+      },
+      {
+        "path": "runtime/processing_status.py",
+        "sha256": "483f63824b4037d28d4e897dfea278f27a30150a08ecb504c9df18f94887ce06"
+      },
+      {
+        "path": "runtime/publish-sintel-subtitles.py",
+        "sha256": "b895fe0a9cc0490aecb85673f3480936edbc7eedf17bdaff37d7e300e1d0ef1d"
+      },
+      {
+        "path": "runtime/reconcile_intake.py",
+        "sha256": "a163aacb02005826bbb61451fbd05f68c1f8de116ed638b8822de99242dade26"
+      },
+      {
+        "path": "runtime/scrape_diagnostics.py",
+        "sha256": "fd351ac8002a8857b7eb120a0d71fb684cf1ed6a536ca5261f271b6d63008f4d"
+      },
+      {
+        "path": "runtime/select_video.py",
+        "sha256": "5e929e9e242656fb886c9630f6254c8463bb707b717eab2b5984c668edddbc64"
+      },
+      {
+        "path": "runtime/settings.json",
+        "sha256": "785f4793023bfa6528031d7444bb468bde4b5ef0f75a75bda5ea465cc2ecd193"
+      },
+      {
+        "path": "runtime/task_history.py",
+        "sha256": "d0f2001ccc8e11c228ba9a4b368d7d7fa908999643e29ebb76050c631889e8bd"
+      },
+      {
+        "path": "runtime/thunder/Lab.ps1",
+        "sha256": "8dbfbbbbfa4403b4fd5e53f8664b52f1f8be6265a33f434d8aae4cb4f63caaa1"
+      },
+      {
+        "path": "runtime/thunder/bridge.py",
+        "sha256": "d85eb66d40285fcd8895642a8cf8a6ca8435e11141c37e669d859b7ea3c9f5a4"
+      },
+      {
+        "path": "runtime/thunder/configure_thunder.py",
+        "sha256": "e9a906116c320c154bddb47f8ee4e6628d5ed7a2d4fe268b87b20d69bc7c230d"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent-2.1.3.dist-info/INSTALLER",
+        "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent-2.1.3.dist-info/METADATA",
+        "sha256": "414671349890e8233333620d0b20c33f54f73101bbbe4b286634987cd04f940a"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent-2.1.3.dist-info/RECORD",
+        "sha256": "0f0bdfd5fa8211a113ce5f41614dcac1bbf4ac1834cafff9cc8da1ab4f510f06"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent-2.1.3.dist-info/REQUESTED",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent-2.1.3.dist-info/WHEEL",
+        "sha256": "b2601f60075ce318a1cf4b08f2b52cc397e708f776ca360504cd2ea7a3a21031"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent-2.1.3.dist-info/top_level.txt",
+        "sha256": "55add2f237cc38afa124c0dd312ac2eccaea95e9645d2537d07e44e10a690377"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent/__init__.cp312-win_amd64.pyd",
+        "sha256": "8e4344ec2a3357e401c02bd9f09b921cdc70d14234458bffdee8fa05ea9a4057"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent/__init__.pyi",
+        "sha256": "80de98e733094dedb2f8923017b400e7233af22bdcac4c512474fca3e63c5534"
+      },
+      {
+        "path": "runtime/thunder/dependencies/libtorrent/py.typed",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "path": "runtime/thunder/miniapp/index.html",
+        "sha256": "1534c7d20ea63574f824898a92ccbcde97e65ed8800aa03aa0c48b5a52cbb5f2"
+      },
+      {
+        "path": "runtime/thunder/miniapp/manifest.json",
+        "sha256": "91d574bd8aebde9e936547e3dcda92fffa646b8e381503e6fc8c2298924f1bb5"
+      },
+      {
+        "path": "runtime/thunder/miniapp/worker.js",
+        "sha256": "46c3c02e2ec98aa06a8a3ed6c2f68485bda32ca875f0abe7e3893afb1fce4b6a"
+      },
+      {
+        "path": "runtime/thunder/torrent_metadata.py",
+        "sha256": "08523a34a50193cd877adce662d28eed44e954cc130b1eff7fbd8b905c4fa6b5"
+      },
+      {
+        "path": "runtime/thunder_proofs.py",
+        "sha256": "f3f574d4fef9fec278353a8bc039f9f3065035412cd9b02142fcc63054b4e1ef"
+      },
+      {
+        "path": "runtime/verify_emby_library.py",
+        "sha256": "b76d66537b1216c6947893117a07b950b1aa991842aaeb776a41d1eabf9d5884"
+      },
+      {
+        "path": "runtime/wsl_sessions.py",
+        "sha256": "ec0b364936108b8e74260ee60bc0cf8d253091d411bc060ddeeba9e35ae13e99"
+      }
+    ]
+  },
+  "trace": {
+    "buildId": "ebc9eea3b6434357ba3c05f69327af89",
+    "version": "1.0.19",
+    "sourceDigest": "8aceffa417b9904c0e04538f19b1a61d066a4114eaa5cd75449ced3a74d1d6a9",
+    "payloadDigest": "fd6acfcbcff4ba5558d0988bf87ea59e63ceae03e3ef48ac975f8aa2bdd77b26",
+    "configHash": "785f4793023bfa6528031d7444bb468bde4b5ef0f75a75bda5ea465cc2ecd193",
+    "schemaVersion": 2,
+    "sealedAt": "2026-12-10T10:10:03.310267+00:00",
+    "manifestSha256": "6751f2ec6d89e53b6083a69fdbf87ed0a06db97691ccd8367152bb4066d52e74",
+    "binaries": {
+      "versions": [
+        {
+          "name": "AVBD.ControlCenter.exe",
+          "version": "1.0.19",
+          "fileVersion": "1.0.19.0"
+        },
+        {
+          "name": "AVBD.ControlCenter.dll",
+          "version": "1.0.19",
+          "fileVersion": "1.0.19.0"
+        }
+      ],
+      "assembly": {
+        "name": "AVBD.ControlCenter",
+        "assemblyVersion": "1.0.19.0",
+        "AVBD.BuildId": "ebc9eea3b6434357ba3c05f69327af89",
+        "AVBD.SourceDigest": "8aceffa417b9904c0e04538f19b1a61d066a4114eaa5cd75449ced3a74d1d6a9"
+      }
+    },
+    "evidenceFiles": {
+      "build.json": "9ead94b9240f385acc805b78a403eb31c3564e47cc5bfa62ba98c967c05eb4f2",
+      "build.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "build.stdout": "3f0ff405fba1e2423e46ac5f7000f63786eee6d744af88733cf2117427840b34",
+      "d1-runtime-profile.json": "9eb2d03c56a3deac7fd9bc9b0b58fa21a593876c608bb8f55c6ead1366424e41",
+      "gate-1.stderr": "2356b15938d7e9cca2432277078b9956de6ae2fd4725513b0ff7a457adf6c8eb",
+      "gate-1.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate-10.stderr": "bf7d67da217b9db6172a4a4b99353590fcbf581999ff9f9fbc96f7ab09b9081a",
+      "gate-10.stdout": "2e2c0b80330eb6a8cf66dc1c3b240e42f9c6e6f7ab48a53efcdbe66d30cabc04",
+      "gate-11.stderr": "6b13618b5b3932098e072ac35bf1aabe1e6d3ecbfa287bd4c2dbeb936ba7d953",
+      "gate-11.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate-12.stderr": "9bab5c24aba9d089219d69e851ce7a76a3199396ebbb00b778108b5a3c557fc9",
+      "gate-12.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate-13.stderr": "01e214c1d95a37f9c9c950d66ba560ad735c134e77527e598d927d066fd29e9f",
+      "gate-13.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate-2.stderr": "0adb52b44ffef996435b0d4da2fa580ac3992852f50076e92fb68cb566f3f9c1",
+      "gate-2.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate-3.stderr": "a3664dedb0c3fd184d06dc1bdee1b02f460b73c4e04f708c07e92b82815a5c0a",
+      "gate-3.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "gate-4.stderr": "776bfd5d91e7fdbb22a0e17451fb2448871be55f5a0e1a507073efc076a65ecd",
+      "gate-4.stdout": "34e8cab7256b65b49827b0a8dcc9980b504b9739ba239a3451e6913ae3841341",
+      "gate-5.stderr": "4f5b4449485504b75b0efb71c27647a07423c6835ad9711a63a2b72de5bd10f7",
+      "gate-5.stdout": "51af4b96b26c9a2ae5c08536af99ef05a22bc8cc5de38eefc33762c3f65aa148",
+      "gate-6.stderr": "f3333c54c7701ffff50ba2d25ef9976e04d2cdbb4291d9398d63416d3d832816",
+      "gate-6.stdout": "9c55f5fa9f5057af378833e85721b5b371c2ade4c7e1e5ad2aa3b439d4abd5f5",
+      "gate-7.stderr": "3681e3f104bce71afa0d453347ac5260ed167f3d99de4bf344de3431a0ab0ac0",
+      "gate-7.stdout": "547424493150fc209726f2cdf88deebfb4069193cb4351aff980e38ffcd9132f",
+      "gate-8.stderr": "09533fa8454fe8de53c98736e05600c3f876ab1d2997405d9fbd9693edf44c94",
+      "gate-8.stdout": "90bff8b6d34b16b0fbb060c70679b2f958ae746a5792e505cee6595531a458a9",
+      "gate-9.stderr": "dd48b960931641e217b4922442fe3baa912fd0da1a9807ce1c4f5715d6ea2255",
+      "gate-9.stdout": "3df69dc81c58685dd63f74016ccec8f37c28fb886574da86a0801db3bb9c3fe1",
+      "quality-gate.json": "e88f00251ddf2d6f49db5a35bf22fef58584c1f6619f95dfef9a50aaa7d2f59d",
+      "quality-tests.json": "66f634df4d9cab0059ea685bbf2ed2d1570f1320aaa66ced79b9a45a51549597",
+      "restore.stderr": "4217a523c4ce36df54299c1d04a2fb58dff8996569595b9f2e059fde0fee4f9b",
+      "restore.stdout": "edd7198b357ef4bbbcf619c79172e45f8440575116f041dc501c1796012b2905",
+      "sdk.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sdk.stdout": "f6e94b09f7a1cf4eba2fa62a840b81631da3ea273ef02070077960c617ec5e62",
+      "source.json": "813e077d9a11524e4651e3efef26aa7eef76b3ee12373b3aa296ccad189a4a68"
+    },
+    "currentArchive": {
+      "path": ".avbd/archive.zip",
+      "sha256": "403c0dbe764d7cf44d111b05fe7a11635bd8c89025ae12c19f56da6ad47553e3"
+    },
+    "rollback": {
+      "path": ".avbd/rollback.zip",
+      "sha256": "7308d89795ac6f1f1eba5a5211a9d2851c4a46118b119dd1e7a74e845411763b"
+    },
+    "previous": {
+      "buildId": "765fe95e65414d8ea48befde76e2b3ba",
+      "version": "1.0.18",
+      "sourceDigest": "f82c5644770e65895ad9f2f41ccd72e568201180da52bf03df0cc1798f2a159e",
+      "payloadDigest": "d1c6ac9c0db25b173d950aa14f5ca9733547428745b6b513bd5427c4886126b4",
+      "configHash": "785f4793023bfa6528031d7444bb468bde4b5ef0f75a75bda5ea465cc2ecd193",
+      "releaseId": "765fe95e65414d8ea48befde76e2b3ba",
+      "kind": "verified",
+      "manifestSha256": "c9f76136d3d0a561d0816a83706233f3f57bfd0713073079342b3dc76dfd9741"
+    }
+  },
+  "compiledSourceRecord": {
+    "schemaVersion": 2,
+    "buildId": "ebc9eea3b6434357ba3c05f69327af89",
+    "capturedAt": "2026-12-10T10:09:56.475647+00:00",
+    "project": "AVBD.ControlCenter.csproj",
+    "version": "1.0.19",
+    "files": {
+      "AVBD.ControlCenter.csproj": "d21a1748e0c305eae48e43a5e8f3fd0935c8a5215b89ba489beeb57b8e3bbee5",
+      "CancellationRefreshState.cs": "bf5c24991cdef80dbae19a11bd31cf10c7355979a22910983a340e8ad981543a",
+      "ControlClient.cs": "3d41c30e8eed68b0dda0f86e67f9487d97e5189f7d57843edc2ade9946ac99e7",
+      "ControlWindow.cs": "c9096705b07057f03ed5565d2b7393388cf0b7b6e7a0c5b8c552039b22f98169",
+      "FilmBatchConfirmation.cs": "c63be81a675417aa9c4257e40e51ca593afbafe5cad622efd6b9de43feea08ac",
+      "FilmConfirmation.cs": "02710b00989f64f0380085c5f56388254e3c048963dc580bb78effbaae8c6612",
+      "FilmDeletionWindow.cs": "22096a47c19bafedd7365f3c381c3f5b85a0c9a157063c6914996956ec1eee81",
+      "GuiSmoke.cs": "8a5828a20f601afbc6efcb8a3d7f882423a63f86dbfcab1c64752c36e54e48f2",
+      "ProcessingWindow.cs": "827abc66773bfa6f48d706cc7b82ce186bb2313b4484a9792a3a32182725c281",
+      "Program.cs": "230ddb7c322172b2f0da79ba383dbec64d736a7f656dc7ba3f4529a472dcd2fe",
+      "TaskCancellationClient.cs": "5e080eb5d52ea1c2846a1f096a0527a27bd0e8b866823f6cad56a1ab192ff955"
+    },
+    "sourceDigest": "8aceffa417b9904c0e04538f19b1a61d066a4114eaa5cd75449ced3a74d1d6a9"
+  },
+  "releaseManifestSha256": "6751f2ec6d89e53b6083a69fdbf87ed0a06db97691ccd8367152bb4066d52e74",
+  "buildTraceSha256": "fedab03dcfb36859e261272145a70085bbf983725ca50bdf563f0ea772fd3ba6",
+  "configPolicy": "Local settings.json omitted; digest only; example templates tracked",
+  "productAcceptance": "NOT_FULLY_ACCEPTED",
+  "liveProcess": "No AVBD.ControlCenter.exe observed by elevated read-only CIM at capture; no GUI started; earlier deployed running identity is historical evidence"
+}

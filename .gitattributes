@@ -1,0 +1,2 @@
+# Preserve captured bytes and reviewed test hashes; no automatic EOL rewriting.
+* -text

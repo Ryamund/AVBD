@@ -1,0 +1,71 @@
+[
+  {
+    "name": "debian-13.8.0-amd64-netinst.iso",
+    "magnet": "magnet:?xt=urn:btih:e75a1a6b922815d64cfa9b8904208d3a85143495&dn=debian-13.8.0-amd64-netinst.iso&tr=http%3A%2F%2Fbttracker.debian.org%3A6969%2Fannounce",
+    "size": 794820608,
+    "sha512": "825d85a068532854f81c2d99a1890d8dfa969beeafd2ace976d86fb22ca5a3b0e4012f8b681682e668db3b883bd5f4e3dcdbdb2685f945a27aef0230558eaadb"
+  },
+  {
+    "name": "Sintel",
+    "magnet": "magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&dn=Sintel&xs=https%3A%2F%2Fwebtorrent.io%2Ftorrents%2Fsintel.torrent&tr=udp%3A%2F%2Ftracker.opentrackr.org%3A1337%2Fannounce",
+    "size": 129302391,
+    "files": [
+      {
+        "path": "poster.jpg",
+        "size": 46115,
+        "sha512": "1755c55e08aec3872db177464e0bc3f48c89aa40c1ec32605b472d88f6e92963eb08a10aa37bc47e837ae693db18652f40dfbcd6bf26f07278f0566a19c72cd5"
+      },
+      {
+        "path": "Sintel.de.srt",
+        "size": 1652,
+        "sha512": "3ec33eae8153b6e2bdfff8157b332e6f0cfbc14d0c30e6a34042deecf0cff01ee19ca54314678b5ad970ae669da8cb91425e96253caf91d95ae01a62917827b7"
+      },
+      {
+        "path": "Sintel.en.srt",
+        "size": 1514,
+        "sha512": "ceac1ea59a9224b26946c6683acfaae27e1551c696fb2c632b55151c17f3faa8f930bbd93904cd7a13a896ad3d670b01e2f2bc1a8851060e05fedd85f804ba17"
+      },
+      {
+        "path": "Sintel.es.srt",
+        "size": 1554,
+        "sha512": "6efbc68f872c212f6579c5a5d42d6c2a60d775d32be8a7badcd147dbfc07b24cb2cc97e04a796af4002fcd4c8860a7061aed5d59a1280e4352d1bbd701d612a8"
+      },
+      {
+        "path": "Sintel.fr.srt",
+        "size": 1618,
+        "sha512": "5619ad5bc7ca82e7f1f3b5e9197ab6ef6f5edd7293d396a3c036fef95d5ef592cf9e8d403e8532f4ba71a93fc9556614bfba3473eceae392d2e3175116c06f95"
+      },
+      {
+        "path": "Sintel.it.srt",
+        "size": 1546,
+        "sha512": "fa93c051491b4e11f8e7a643c2138198f795315c942134b94ceace1adda4a5b28dc58b01b507e0da4c26784fc968f47bca1409f985eec2bf80c3e694662ed7c5"
+      },
+      {
+        "path": "Sintel.mp4",
+        "size": 129241752,
+        "sha512": "63426110ed7aa60ed3525078fa324cef4276393b4ada55e0a8cf8292500fdd59c2984e299a4e4f65e4f273b8ae2624da22700de4a55054b00e9d987f606c3c7f"
+      },
+      {
+        "path": "Sintel.nl.srt",
+        "size": 1537,
+        "sha512": "5fb04c25fda9dada8c808a9f289cec2cca001d60966b69d61ad663240a869c76dd0aff605122823ccbe199e266331f6a4b11a414bba92999a7041c4b534ef432"
+      },
+      {
+        "path": "Sintel.pl.srt",
+        "size": 1536,
+        "sha512": "510f052cbbda0b9fc31679b9a26cc16766df9054fc15b66cff475975725a1e8452e69a28a6f90bb965330a49e49bbf42a90efb13de07eaece7d273ef1ca7978a"
+      },
+      {
+        "path": "Sintel.pt.srt",
+        "size": 1551,
+        "sha512": "510dc0eca608bd0fdd9633ea80365c916f8c4f0fd8e2fdf77534f455f03814401d210df47d940be4fd2fb7ab4c3ff5038a548846c5fa9badbe77b1731b3cae29"
+      },
+      {
+        "path": "Sintel.ru.srt",
+        "size": 2016,
+        "sha512": "57c014bd3d781a94850f85fd6c9364421e17cb2c4e25e22c0a8578f50c874e3f2eaf5a0b3da615db7dc95efbe2e6be7c7238e2e1ba27671c818b9e34b05ee1d0"
+      }
+    ],
+    "sha512": "cce36082221ff09781e0fbc79a9cdfdf8f2f8f326ccfef05a7d26f1174bd1a9fada49a20bfb1e25c0dbcd49d1bd97faaaf290c7cd3de837f5ff0348212e14c52"
+  }
+]

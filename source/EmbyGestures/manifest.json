@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "AVBD · Emby 播放手势",
+  "version": "1.0.5",
+  "description": "在本机 Emby 网页播放器中拖动进度、双击跳转或长按倍速。",
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/web/*", "http://localhost/web/*", "http://192.168.1.11/web/*"],
+    "include_globs": ["http://*:8096/web/*"],
+    "js": ["emby-gestures.user.js"],
+    "run_at": "document_start",
+    "world": "MAIN"
+  }]
+}

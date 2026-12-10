@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <StartupObject>RecoverySelectionTest</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../ControlClient.cs;../Film*Confirmation.cs;../FilmDeletionWindow.cs;../ProcessingWindow.cs" />
+    <Compile Include="../CancellationRefreshState.cs;../TaskCancellationClient.cs" />
+    <Compile Include="RecoverySelectionTest.cs;BatchUiTest.cs;FilmIdentityUiTest.cs" />
+  </ItemGroup>
+</Project>

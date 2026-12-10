@@ -1,0 +1,38 @@
+{
+  "result": "PASS",
+  "reviewer": "Executing agent; self-check only, not independent review",
+  "method": "Static filename/content scan plus manual source inspection of all five findings",
+  "findings": [
+    {
+      "path": "payload-input/runtime/Workbench.ps1",
+      "line": 155,
+      "rule": "literal-credential",
+      "disposition": "Non-secret code variable interpolation or synthetic test marker/protocol header"
+    },
+    {
+      "path": "source/ControlCenter/runtime/AmaneEvents.ps1",
+      "line": 59,
+      "rule": "literal-credential",
+      "disposition": "Non-secret code variable interpolation or synthetic test marker/protocol header"
+    },
+    {
+      "path": "source/ControlCenter/runtime/Workbench.ps1",
+      "line": 155,
+      "rule": "literal-credential",
+      "disposition": "Non-secret code variable interpolation or synthetic test marker/protocol header"
+    },
+    {
+      "path": "source/ControlCenter/tests/test_deletion_concurrency_status.py",
+      "line": 154,
+      "rule": "literal-credential",
+      "disposition": "Non-secret code variable interpolation or synthetic test marker/protocol header"
+    },
+    {
+      "path": "source/tools/Invoke-SintelEmbyAcceptance.ps1",
+      "line": 9,
+      "rule": "literal-credential",
+      "disposition": "Non-secret code variable interpolation or synthetic test marker/protocol header"
+    }
+  ],
+  "limitation": "Heuristic scan; no claim of exhaustive secret discovery. Actual settings.json excluded."
+}

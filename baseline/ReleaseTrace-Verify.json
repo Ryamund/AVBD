@@ -1,0 +1,14 @@
+{
+  "buildId": "ebc9eea3b6434357ba3c05f69327af89",
+  "version": "1.0.19",
+  "sourceDigest": "8aceffa417b9904c0e04538f19b1a61d066a4114eaa5cd75449ced3a74d1d6a9",
+  "payloadDigest": "fd6acfcbcff4ba5558d0988bf87ea59e63ceae03e3ef48ac975f8aa2bdd77b26",
+  "configHash": "785f4793023bfa6528031d7444bb468bde4b5ef0f75a75bda5ea465cc2ecd193",
+  "result": "PASS",
+  "operation": "Verify",
+  "previousReleaseId": "765fe95e65414d8ea48befde76e2b3ba",
+  "previousKind": "verified",
+  "files": 56,
+  "at": "2026-12-10T11:55:40.278062+00:00",
+  "exitCode": 0
+}

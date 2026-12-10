@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "name": "avbd-xunlei-bridge",
+  "author": "AVBD",
+  "title": "AVBD 迅雷桥接",
+  "description": "AVBD 隔离下载工作端",
+  "version": "0.3.0",
+  "entry": {"url": "index.html"},
+  "window": {"width": 560, "height": 400},
+  "permissions": ["network", "tasks.create", "tasks.list", "tasks.detail", "tasks.delete"],
+  "network": {"urls": ["http://127.0.0.1:18762/worker/*"]}
+}

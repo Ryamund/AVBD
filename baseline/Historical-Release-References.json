@@ -1,0 +1,14 @@
+[
+  {
+    "path": "C:\\Users\\Administrator\\Desktop\\AVBD\\deliveries\\AVBD-P1-Processing-List-Deployment-20261210.zip",
+    "sha256": "c8e21247bc36f4f2d53d4c118bd54365bab96ec904699cfa2c3bcb52c1ae920a",
+    "bytes": 58815,
+    "role": "Historical; not reproduced or reaccepted"
+  },
+  {
+    "path": "C:\\Users\\Administrator\\Desktop\\AVBD\\deliveries\\AVBD-P1-Processing-List-Hotfix-20261210.zip",
+    "sha256": "c12a20ae93d4e71d1ab95ef5e86edbea2ed0d8ea520d8bb3b6fe06e22b85bfea",
+    "bytes": 284643,
+    "role": "Historical; not reproduced or reaccepted"
+  }
+]

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<title>AVBD 迅雷桥接</title>
+<style>
+body { font: 15px "Segoe UI", sans-serif; margin: 28px; color: #122234; }
+h1 { font-size: 23px; }
+label, button, input { margin-right: 6px; }
+input, button { padding: 7px 9px; font: inherit; }
+pre { white-space: pre-wrap; background: #f1f5f8; padding: 14px; }
+</style>
+<h1>AVBD 迅雷桥接</h1>
+<form id="pair">
+  <label for="code">本机配对码</label>
+  <input id="code" type="password" autocomplete="off" maxlength="12" required>
+  <button type="submit">配对</button>
+</form>
+<p>配对后请保持此窗口打开，可最小化。</p>
+<pre id="state" role="status">等待本机配对。</pre>
+<script src="worker.js"></script>
+</html>
