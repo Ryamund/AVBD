@@ -81,3 +81,7 @@
 *.rar
 *.tar
 *.gz
+
+# Knowledge baseline: tracked docs only; global credential/data/ZIP exclusions remain in force.
+!/README.md
+!/knowledge/

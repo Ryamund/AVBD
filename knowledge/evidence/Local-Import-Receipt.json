@@ -1,0 +1,88 @@
+{
+  "dateBeijing": "2026-12-10",
+  "inputZipSha256": "90a961a869ae29010acf814859dd0778f38deafb6980e89cfa722397902e44f9",
+  "frozenCommit": "85f05a3ba3d16100c684c21a518a9bb2a5fb801b",
+  "frozenTag": "avbd-baseline-1.0.19-ebc9eea3-20261210",
+  "releaseVersion": "1.0.19",
+  "buildId": "ebc9eea3b6434357ba3c05f69327af89",
+  "privateRepositoryUrl": "https://github.com/Ryamund/AVBD",
+  "privateRepositoryCreatedAndReadBack": true,
+  "reports": [
+    {
+      "round": "R01",
+      "source": "AVBD调研报告第一轮.txt",
+      "target": "knowledge/research/raw/R01-AVBD调研报告第一轮.txt",
+      "bytes": 54003,
+      "sha256": "6f3b2f5af183f3c9fc698d84cbdfb69dcb528086078cb09b3469386e678c9bec",
+      "redacted": false
+    },
+    {
+      "round": "R02",
+      "source": "AVBD 产品级深度调研报告：第二轮.txt",
+      "target": "knowledge/research/raw/R02-AVBD 产品级深度调研报告：第二轮.txt",
+      "bytes": 39252,
+      "sha256": "ecde98609fd920032111acd99fb1ba1461184d7950d94ef1e82b0cc53dbb0886",
+      "redacted": false
+    },
+    {
+      "round": "R03",
+      "source": "deep-research-report.md",
+      "target": "knowledge/research/raw/R03-deep-research-report.md",
+      "bytes": 60249,
+      "sha256": "aafa4333a3ae1e1680326ab73990c9b277fb6c079c29438a2fd69bb56590d25e",
+      "redacted": false
+    },
+    {
+      "round": "R04",
+      "source": "AVBD 产品级深度调研报告：第四轮.txt",
+      "target": "knowledge/research/raw/R04-AVBD 产品级深度调研报告：第四轮.txt",
+      "bytes": 41654,
+      "sha256": "c9e1628bb762a6ca785d26955cb568f52d2fd948b23620a8336fc26d95bb2b1e",
+      "redacted": false
+    },
+    {
+      "round": "R05",
+      "source": "AVBD 产品级深度调研报告：第五轮.txt",
+      "target": "knowledge/research/raw/R05-AVBD 产品级深度调研报告：第五轮.txt",
+      "bytes": 48691,
+      "sha256": "fcdd3bf076f6a04f5021820f96aec1745703d00543d5c35cd8578139f2e0a91f",
+      "redacted": false
+    },
+    {
+      "round": "R06",
+      "source": "AVBD 产品级深度调研计划——第六轮.txt",
+      "target": "knowledge/research/raw/R06-AVBD 产品级深度调研计划——第六轮.txt",
+      "bytes": 42336,
+      "sha256": "338565f450ba23b5ecd533206e0552cb0f9deefe67fd79e438a8fb9386793fc7",
+      "redacted": false
+    },
+    {
+      "round": "R07",
+      "source": "AVBD 第七轮综合研究交付报告.txt",
+      "target": "knowledge/research/raw/R07-AVBD 第七轮综合研究交付报告.txt",
+      "bytes": 5970,
+      "sha256": "ebf224d39bd1cd08162aba8f6d7cd70db05dd18c28617cfc8207a9b3ce202370",
+      "redacted": false
+    }
+  ],
+  "r07": {
+    "shortReport": "ARCHIVED_ORIGINAL_BYTES",
+    "artifactZIP": "NOT_FOUND",
+    "artifactFiles": "UNKNOWN_NOT_IMPORTED",
+    "expectedArtifacts": 24,
+    "searched": [
+      "C:\\Users\\Administrator\\Desktop\\AVBD\\AVBD-R07-Integrated-Product-Baseline-2026-12-07.zip",
+      "D:\\Downloads\\AVBD-R07-Integrated-Product-Baseline-2026-12-07.zip",
+      "C:\\Users\\Administrator\\Desktop\\AVBD\\deliveries (exact filename metadata search only)",
+      "C:\\Users\\Administrator\\Desktop\\AVBD\\archive (exact filename metadata search only)"
+    ],
+    "matched": [],
+    "knownHistoricalEvidence": "deliveries/WP00-Authoritative-Evidence-Recovery/package/R07-Artifact-Availability.md"
+  },
+  "frozenOther230Files": "SHA-256 unchanged",
+  "privacy": "Full reachable Git history plus all incoming knowledge and original reports scanned; five non-secret historical code expressions reviewed",
+  "productAcceptance": "PARTIAL",
+  "featureDevelopment": "PAUSED",
+  "externalConsultantAccess": "NOT_GRANTED",
+  "knowledgeCommitAndRemoteRefs": "See external import delivery receipt after commit/push; self SHA intentionally not embedded"
+}

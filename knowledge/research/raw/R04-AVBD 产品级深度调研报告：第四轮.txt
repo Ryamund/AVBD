@@ -1,0 +1,419 @@
+AVBD 产品级深度调研报告：第四轮——系统运行架构、生命周期与可靠性工程
+基线、方法与总体结论
+第1节　执行摘要
+
+本轮以用户附带的《AVBD 产品级深度调研计划——第四轮：系统运行架构、生命周期与可靠性工程》为权威任务规范；研究范围、八个专题、证据标签、禁止事项和交付结构均据此执行。
+ 本轮没有修改源码、数据库、配置或部署，没有启停任何服务，没有执行 PowerShell 或系统命令，没有操作桌面、浏览器或媒体文件，也没有进行实际性能采集。
+
+第四轮的核心结论是：AVBD 在 Windows 单机环境中最适合采用“单一持久化协调核心 + 少量明确受管的独立 Worker/外部进程 + capability 级依赖与健康模型 + generation/fencing 防陈旧写入 + cooperative stop 优先、受控强杀兜底 + 事件唤醒与低频 reconciliation”的运行模型。 [研究者建议] 这比微服务、分布式锁、通用工作流平台或把所有组件都变成 Windows Service 更符合 AVBD 的单机约束，也更容易证明正确性。
+
+最重要的运行时原则不是“进程活着”，而是每个用户意图都对应一个持久化 desired state；每个执行者只能在自己的 generation/fencing 权限仍然有效时推进 observed state；停止必须经过拒绝新工作、合作式取消、到达安全边界、进程树退出核验和残留副作用核验；恢复必须重新读取真实事实而不是重放旧命令。 这一模型直接针对历史上的反复启停失效、旧 Worker 迟到、父进程消失但子进程残留、状态显示 OFF/ON 与实际状态不一致等问题。[历史项目记录][研究者建议]
+
+对 AVBD 自己创建并拥有的辅助 Worker/工具进程树，Windows Job Object 是很强的候选：Windows 默认会把受管进程通过 CreateProcess 创建的子进程也纳入同一个 Job；Windows 8/Server 2012 起支持 nested jobs；JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE 可以在最后一个 Job handle 关闭时终止 Job 中的进程。但 breakaway 选项、已有 Job、某些创建方式以及外部系统边界会削弱“完整树”假设，因此 Job Object 适合管理AVBD 自己拥有的进程，不应被当成 WSL、Docker daemon、容器或外部 Windows 服务的通用所有权工具。
+
+.NET Process.Kill(entireProcessTree:true) 不足以成为“真正停止”的唯一证据，因为 Microsoft 明确说明：调用后 WaitForExit/HasExited 只反映目标进程本身，不保证全部 descendants 已退出；而强制终止可能丢失进程正在修改的数据或资源。WaitForExit() 本身又会无限等待，如果放在 UI 线程上可令应用失去响应。
+ 因此 AVBD 的停止语义必须高于单个 Process API。
+
+A/B 不应该共用一个“总健康灯”。B 是否可观影应主要由 Emby、媒体文件可访问性及必要播放条件决定；WSL、Docker、Amane 等只有在某个 B 能力真实依赖它们时才能影响 B。[用户决定][研究者建议] 同理，A 内部也必须按“下载接入、入库、删除、诊断、启停”等业务能力计算 availability，而不是把所有 A 组件做 AND 运算。
+
+WSL 与 Docker 必须拆成多个事实层：WSL 运行环境、具体 distribution、Linux 内进程、Docker daemon、容器 Running、容器 Health、API readiness、业务 availability。Microsoft 文档说明 wsl --shutdown 会终止全部运行中的发行版及 WSL 2 lightweight VM，而 wsl --terminate <Distribution> 只针对指定发行版，所以“重启整个 WSL”属于宽恢复范围，不应成为单容器故障的默认恢复手段。
+ Docker 方面，Compose 自己也区分“started”和“healthy”，普通启动顺序并不证明业务 readiness。
+
+历史 5–10 秒桌面冻结的根因仍为 [UNKNOWN]。本轮没有做任何性能采样。微软的 WPR/WPA 基于 ETW，可把 CPU、Disk/File I/O、进程生命周期、UI Delay 等事件放在同一时间轴中，是后续建立“冻结发生时 AVBD 到底在做什么”证据链的首选；WPA 直接提供 UI Delays、Process Lifetime、Disk Usage/IO Time 等分析视图。
+
+第2节　前三轮结论继承
+
+前三轮已经形成的产品、业务状态及数据身份结论应作为本轮的不可回退基线。第一轮确立 AVBD 为 Windows 本地媒体资产生命周期协调工作台，并倾向模块化本地协调核心，而非复杂微服务。第二轮把用户意图、生命周期、Stage、Outcome、Certainty、Retention、错误分类、重试/取消许可、责任主体、逐项结果和审计证据分离，并要求从“最后确认事实”恢复。第三轮进一步把 Asset、FileObject、FilePath、外部引用、Operation 与 Attempt 分离，并明确 UNKNOWN 不授权破坏性操作。用户提供的第三轮与第二轮规范也确认了这些继承关系。
+ 
+
+本轮因此不重新讨论下载器选型、Amane/Emby 基本职责或是否引入通用工作流平台。[用户决定] Windows 迅雷仍是唯一正式下载器，且不属于影片删除事务；Amane 继续拥有发现、SCRAPE、Metadata 和 ORGANIZE 业务；Emby 负责媒体库和播放；AVdb 的精确运行职责仍是 [需要后续本地验证]；A/B 必须独立；qBittorrent 永久退役。[用户决定]
+
+第一轮历史材料中的 Windows 11 Professional 26H2、Ubuntu 24.04、Docker Engine、RTX 5070，以及 1.0.18 等信息只作为历史记录，不应推断当前正式环境仍相同。
+ 本报告涉及具体实现能力时，以公开官方文档说明“该平台可以做到什么”，不声称 AVBD 当前已经采用对应实现。[历史项目记录][标准/官方资料][需要后续本地验证]
+
+第3节　研究方法与证据分类
+
+证据继续分为 [用户决定]、[历史项目记录]、[标准/官方资料]、[公开源码证据]、[研究者建议]、[需要后续本地验证]、[UNKNOWN]、[需要用户决策]。本轮外部研究优先使用 Microsoft Learn、.NET 官方文档、WSL 官方文档、Docker 官方文档、SQLite 官方文档以及 Google SRE 一手资料；涉及 Windows/.NET API 的建议不以博客作为主要依据。
+
+对版本敏感行为，本报告尽可能标出最低已知平台界限。例如 nested Job Objects 从 Windows 8/Windows Server 2012 开始支持；.NET Process 的具体实现能力应以 AVBD 最终实际目标框架版本验证；WSL/Docker Desktop 行为因安装模式不同而异，因此在当前工程版本、Docker 类型、是否 Docker Desktop、是否 WSL2 backend 尚未读取前，全部标为 [需要后续本地验证]。
+
+核心判断采用“三层证明”：操作 API 只证明命令已提交；组件状态证明外部组件的局部事实；业务后置条件才证明用户目标完成。[研究者建议] 例如 Process.Start 成功不等于 Worker ready；容器 Running 不等于 API ready；HTTP 200 不等于媒体入库完成；Process.HasExited 不等于整个受管树已退出。Docker Compose 官方文档明确说明，默认 startup order 只等待容器 running，不等待 ready；.NET Process 文档也明确区分主进程退出与 descendants 的状态。
+
+Runtime、所有权、Generation 与 Worker 生命周期
+第4节　AVBD Runtime 目标架构
+
+[研究者建议] AVBD 的目标 Runtime 保持一个单一协调核心，ControlCenter 作为桌面交互入口，不直接拥有长事务；Runtime Core 负责命令接受、持久化状态、generation、调度、恢复和 capability 计算；Background Worker 只承担需要隔离的长时间或高风险执行；A/B Lifecycle Manager、Health Monitor、Reconciliation Scheduler、Task Scheduler、Adapters 和 Diagnostic Collector 默认作为 Runtime 内模块，而不是各自独立进程。
+
+text
+复制
+用户
+ │
+ ▼
+ControlCenter
+ │  业务命令 / 查询
+ ▼
+AVBD Runtime Core  ←→ Persistent State
+ │       │
+ │       ├── A Lifecycle Manager
+ │       ├── B Lifecycle Manager
+ │       ├── Scheduler / Retry Budget
+ │       ├── Health Model
+ │       ├── Reconciliation
+ │       └── Diagnostic Collector
+ │
+ ├── in-proc adapters ──→ Emby / Amane / Docker API / WSL management boundary
+ │
+ └── owned Worker process(es)
+        └── owned child tools / helper processes
+             └── [候选] Windows Job Object
+独立进程的判据应是：崩溃隔离、资源隔离、需要不同权限、会调用不稳定 native/外部程序、存在 stdout/stderr 阻塞风险、可能长时间运行，或需要被整体回收。只是“职责不同”不足以成为进程边界。[研究者建议] .NET Generic Host 已提供 hosted services、应用生命周期 cancellation 和 shutdown timeout，说明一个进程内完全可以承载多个生命周期明确的后台模块，无需把每个责任都拆成服务。
+
+Runtime 角色	建议边界	主要责任	是否持久化业务事实	故障影响
+ControlCenter	桌面进程/前端	用户意图、状态展示	否，最多缓存	UI 失败不得损坏 Runtime 状态
+Runtime Core	单一协调核心	generation、Operation、状态收敛	是	核心故障需重启后 reconciliation
+A/B Lifecycle Manager	进程内模块	desired/observed、依赖判定	是	A/B 相互隔离
+Scheduler	进程内模块	任务调度、退避、retry budget	是/引用持久状态	不应成为独立服务
+Health Monitor	进程内模块	分层探测及缓存	健康快照可持久化	探测失败不能污染全局
+Reconciliation	进程内模块	启动/事件/低频对账	是	可中断、可重入
+Adapter	进程内优先	外部原生接口	外部 ID 映射	单适配器故障隔离
+Heavy/unsafe Worker	独立进程候选	长任务、外部命令	Attempt 级事实	可独立终止/恢复
+Diagnostic Collector	模块优先	日志、计数、诊断快照	诊断数据	失败不能阻塞业务
+
+Windows Service 不应在研究阶段被默认升级为核心部署模型。[研究者建议] SCM 的确提供 Start/Stop/Recovery、依赖和状态管理，但它也带来安装、权限、升级、服务身份、配置及回滚复杂度；而服务关闭还有 STOP_PENDING、wait hint 和系统级 shutdown deadline 等语义。
+ 在没有证据表明“桌面 Runtime 无法满足后台持续运行需求”之前，最简单候选仍是 Runtime Core + 独立 owned Worker，而不是全面 Service 化。[需要后续本地验证]
+
+第5节　进程所有权模型
+
+进程“创建者”“业务所有者”“生命周期管理者”可以不同，但必须有单一生命周期权威。[研究者建议] 一个 Worker 可以由 Runtime Core 创建、由某个 Operation 业务拥有、由 Process Supervisor 管理，但最终只有 Supervisor 能宣布其退出；Operation 只能消费其退出事实，不能自己再操作同一 PID。
+
+资源/进程	创建主体	生命周期权威	停止责任	退出证据	残留副作用责任
+AVBD Worker	Runtime/Supervisor	Supervisor	Supervisor	handle + Job/process-tree observation	Reconciliation
+Worker 子工具	Worker/Supervisor	Supervisor	协作停止→强制兜底	Job active process count/显式句柄	Reconciliation
+Shell/Python helper	AVBD 若创建	Supervisor	同上	不仅主 PID	Reconciliation
+wsl.exe CLI	AVBD 可调用但不拥有 WSL VM	WSL	只管理命令调用生命周期	CLI 退出≠WSL 业务状态	WSL adapter
+Docker CLI	AVBD 可调用但不拥有 daemon/container	Docker	CLI 与容器分离	CLI 退出≠容器停止	Docker adapter
+Docker container	Docker daemon	Docker	Engine API/Compose	container state + readiness	Docker adapter
+Emby/Amane	外部组件	各自原生机制	原生生命周期边界	原生健康事实	对应 adapter
+Windows Service	SCM	SCM	SCM	service state	adapter/reconciliation
+
+Job Object 对 AVBD-owned tree 的价值在于 OS 级归属和聚合。默认子进程通过 CreateProcess 会加入 Job；可关联 I/O completion port，并收到 active-process-zero 等通知。不过 Microsoft 同时说明 completion-port 的多数消息并不保证绝对送达，因此通知只能唤醒核验，不能充当唯一事实来源。
+ 这与 AVBD 已采用的“事件通知 + 事实查询”原则完全一致。[研究者建议]
+
+KILL_ON_JOB_CLOSE 不应成为普通停止路径。[研究者建议] 它适合作为 Runtime 崩溃或停止超时后的最终 containment，因为关闭最后一个 Job handle 会终止 Job 内进程；但强杀可能截断正在写文件、更新数据库或执行外部不可逆操作的进程。Microsoft 对 .NET Process.Kill 同样警告强制 termination 可能丢失被进程编辑的数据。
+ 因此“拥有进程树”不等于“可随时安全杀树”。
+
+第6节　Operation Generation 与并发控制
+
+本轮最推荐的 Windows 单机方案不是分布式 lease，也不是复杂 Actor 框架，而是：
+
+持久化 monotonic generation + 持久化 CAS 条件更新 + 每个 lifecycle domain 的 single-writer execution + 短临界区进程内锁；如确有多 Runtime 进程竞争，再增加一个极窄的 Named Mutex/数据库写入权威。 [研究者建议]
+
+SQLite 官方说明同一 SQLite 数据库在任一时刻只有一个 writer；WAL 可以让 reader 与 writer 并行，但仍不意味着多个业务 writer 应在应用层无约束竞争。
+ 这使“持久层 CAS + 单写者调度器”比在单机上自行搭 lease 服务更简单。若需跨进程互斥，named Mutex 是 OS 对象；进程/线程异常退出时会产生 abandoned mutex，下一获取者收到 AbandonedMutexException，而这恰恰意味着必须先核验受保护状态，不可把锁自动释放等同于事务完整。
+
+Generation 建议按独立 lifecycle authority划分，而非全局一个整数：
+
+对象	是否需要 generation	原因
+A desired lifecycle	是	start/stop 竞争
+B desired lifecycle	是	与 A 独立
+owned Worker incarnation	是	防旧 Worker 回写
+单个可重入业务 Operation	视情况	已有 operation_id/attempt_id 时未必需要
+Batch	通常不必共用 A/B generation	子事务事实聚合更重要
+外部 API 查询	否	查询本身无旧意图覆盖
+删除等不可逆事务	用 Operation/Attempt + fencing	不能仅靠 lifecycle generation
+
+推荐的写入规则是：任何执行者在提交影响 lifecycle/operation 的事实时，持久层必须同时校验 (entity_id, expected_generation, expected_version/fence)；条件不成立则把结果降级为 stale observation，而不是覆盖当前状态。[研究者建议] .NET Interlocked.CompareExchange 展示了 compare-then-replace 的原子 CAS 基本语义；跨进程/持久状态应由数据库条件更新实现同样的语义，而不是依靠进程内变量。
+
+典型竞争应这样处理：
+
+场景	Generation 结果	允许行为	禁止行为
+Start g=12 后 Stop g=13	g12 stale	g12 只能写审计/观察事实	再置 RUNNING
+Stop g=13 后 Start g=14	g13 stale	旧 stop 完成可触发 g14 reconciliation	写 desired=STOPPED
+重复 Start	同意图幂等	返回既有 Operation/新 Attempt	创建两个并行 Worker
+双 Worker 同 Operation	fence 只允许一方提交	loser 停止/转 observer	双方产生副作用
+API timeout 但真实成功	outcome UNKNOWN	先 query/reconcile	立即重复不可逆调用
+Batch cancel 与 child retry	child 读取最新 batch policy	到安全点停止	用旧快照继续无限重试
+
+锁的建议层级为：Lifecycle domain → Operation/Asset → DB transaction，禁止反向获取。[研究者建议] 外部 HTTP、WSL、Docker、进程退出等待期间不得持有长生命周期互斥锁或数据库写事务；先在短事务中登记意图/fence，释放锁，执行外部等待，再以 generation/CAS 条件提交观察结果。否则网络/CLI 的长延迟会把锁放大成 UI 或状态库卡顿。
+
+第7节　Worker 生命周期
+
+建议正式 Worker 生命周期为：
+
+Created → Starting → Ready → Running → StopRequested → Draining → Stopping → Exited
+
+并允许 Starting/Ready/Running/Draining/Stopping → Failed，任何无法证明真实状态的恢复入口进入 Unknown，由 reconciliation 决定落点。[研究者建议]
+
+Ready 应与 Running 分离。进程已经启动只证明 process liveness，只有完成初始化、获得当前 generation/fence、持久状态可读、必要依赖满足且接单入口已经建立时才允许成为 Ready；只有 Ready 才能接受新任务。[研究者建议] .NET HostedService 的设计也区分启动、运行任务和 StopAsync cancellation；Microsoft 建议 StartAsync 保持短小，否则后续 hosted service 的启动会被阻塞。
+
+停止协议应固定为：
+
+persist desired STOPPED / increment generation → reject new work → cancel cooperative work → drain to safe boundary → close/release owned IPC → request child graceful stop → bounded wait → verify process tree → if policy permits, force containment → reconcile external side effects → persist observed STOPPED/FAILED/UNKNOWN。[研究者建议]
+
+.NET Generic Host 的 graceful shutdown 会先发出 stopping signal，再等待 hosted services，在 timeout 到期后剩余服务会被迫随 host 结束；默认 shutdown timeout 在文档所述 Generic Host 场景中为 30 秒，但 AVBD 不应直接照搬这个数字，应按 Worker 的安全边界校准。
+
+stdout/stderr 是一个真实的停止和卡顿风险。Microsoft 明确给出重定向输出时的 deadlock：父进程先 WaitForExit、子进程又因 stdout buffer 满而等待父进程读取，两方可以永久互等。
+ 因此受管 CLI 必须异步消费输出、设置超时和 cancellation，不能在 UI 线程同步等待。
+
+Job Object 方案与替代方案比较如下：
+
+方案	优点	缺点	AVBD 建议
+仅 .NET Process	最简单	进程树证明弱	不足以单独承担 owned tree
+Kill(entireProcessTree)	方便兜底	descendant 完成证明不足，强杀有风险	兜底
+Job Object	OS 级归属、嵌套、active count、kill-on-close	breakaway/外部系统边界、实现成本	owned Worker 强候选
+Windows Service	SCM 状态/恢复/权限隔离	安装升级复杂度明显增加	仅满足明确后台服务需求时
+Docker/WSL 自己的 lifecycle	对其自己最权威	不属于 Win32 child tree	必须通过各自原生 API/管理边界
+
+A/B、WSL/Docker 与统一健康模型
+第8节　A/B 独立生命周期
+
+A 与 B 应各自至少保存：
+
+desired_state, observed_state, lifecycle, generation, capability_summary, last_confirmed_at, last_error_reference。[研究者建议] 不建议把 required_dependencies/optional_dependencies 直接复制成状态字段；依赖关系应该是配置/能力图，状态只存最近计算结果和证据，避免维度爆炸。
+
+面向用户的 lifecycle 建议压缩为 STOPPED / STARTING / RUNNING / DEGRADED / WAITING_DEPENDENCY / STOPPING / START_FAILED / UNKNOWN。[研究者建议] DEGRADED 只在核心能力仍可完成，但某些非核心能力不可用时使用；缺少硬依赖、核心能力不可执行应是 WAITING_DEPENDENCY，而非 DEGRADED。
+
+能力依赖的研究基线：
+
+能力	已知/建议硬依赖	不应自动成为硬依赖
+下载接入	迅雷下载结果、文件系统、AVBD Runtime	Emby
+Amane 入库	AVBD + Amane + Amane 实际运行环境	B/Emby 启动本身
+影片删除	文件身份与目标系统原生能力	迅雷
+B 观影	Emby + 媒体可访问性	WSL/Docker/Amane，除非本地证据证明
+A 生命周期管理	Runtime + A 的真正硬依赖	B
+诊断	日志/监控入口	不应阻塞业务
+AVdb 相关能力	[UNKNOWN]	需本地证据确认
+
+因此，WSL probe failed → B failed 这一类传播规则在目标架构中应被禁止，除非本地权威依赖图证明 B 的具体 capability 确实依赖 WSL。[历史项目记录][研究者建议]
+
+A/B 启动成功不能用一个“所有组件绿灯”定义。A 启动成功应意味着其定义为 core 的能力达到 readiness；可选能力失败可以是 DEGRADED。B 启动成功则完全由 B 自身依赖核验。停止成功同理，应证明本生命周期拥有的资源退出/释放，不能要求无关外部组件也停止。[研究者建议]
+
+第9节　WSL/Docker 依赖与故障隔离
+
+WSL lifecycle 建议拆成：
+
+WSL platform available → target distribution stopped/running → Linux process/service state → external API readiness → AVBD capability readiness。[研究者建议] wsl --shutdown 是全 WSL2 范围操作，会立即终止全部运行 distribution 和 lightweight VM；wsl --terminate 的粒度是指定 distribution。
+ 因此最小恢复范围原则是：先业务进程/容器，再单 container，再具体 distro，最后才是整个 WSL VM。[研究者建议]
+
+Docker lifecycle 则应拆成：
+
+daemon reachable → container exists → container Running → healthcheck state → service API reachable → business ready。[研究者建议] Docker 官方文档明确区分 container running 与 readiness；Compose depends_on 的 short syntax 只保证启动顺序，service_healthy 才会等待 healthcheck。
+ Healthcheck 本身仍只证明 health command 定义的条件，不证明 AVBD 的完整业务后置条件。[研究者建议]
+
+Docker restart policy 也不能替代 AVBD reconciliation。Docker 支持 on-failure、always、unless-stopped 等 restart policy，且其自动重启有独立语义，例如手工停止后 restart policy 的行为不同。
+ AVBD 应把它视为外部容器 runtime 的自恢复机制，然后重新观察容器/API/业务事实，而不是把“Docker 已重启”直接记为 Operation 成功。
+
+如果当前环境实际使用 Docker Desktop WSL2 backend，则 Docker Desktop 自己有 docker-desktop distribution，并与其他 WSL distributions 通过配置集成；Docker 官方文档也指出 WSL 内调用 CLI 与 Docker daemon/container 的生命周期不是同一件事。
+ 但当前 AVBD 到底是 Docker Desktop、原生/独立 Engine、还是其他布局属于 [需要后续本地验证]，本报告不把历史环境当成当前事实。
+
+最小恢复范围建议：
+
+故障	默认恢复范围
+API 暂时不可达	重新探测/退避，不重启
+单容器 unhealthy	先该容器/该服务
+Compose 某依赖失败	只恢复受影响 dependency chain
+Docker daemon 离线	daemon 范围恢复；其他 A 能力按依赖隔离
+单 WSL distro 异常	distro 范围
+WSL2 VM 整体异常	最后才考虑全 WSL shutdown/restart
+B 正常而 A Docker 故障	B 保持运行
+
+第10节　健康状态模型
+
+目标健康词典应明确七层事实：
+
+层	测量对象	典型证据	失败是否自动重启
+Process Liveness	OS process	handle/process state	否
+Service Availability	SCM/daemon/service	native service state	通常否
+API Reachability	endpoint	bounded request	否
+Dependency Readiness	所需依赖	capability probes	否
+Application Readiness	应用是否可接工作	ready endpoint/internal fact	视策略
+Business Availability	用户能力是否可完成	capability graph	否，先定位原因
+Data Consistency	状态是否与外部事实一致	reconciliation evidence	否
+
+[研究者建议] 自动重启只应该发生在“明确可恢复、重启范围足够小、retry budget 未耗尽、不会放大故障”的故障类别。健康探测失败不能直接触发无条件 restart。Google SRE 对 cascading failure 的分析明确指出：无界或多层 retry 会把小故障放大，应该限制每次请求与全局重试预算，并对重试使用退避。
+
+健康检查频率不应是“所有组件每 N 秒一次”。[研究者建议] 更适合 AVBD 的是：UI 查询读取缓存健康快照；用户动作触发 targeted refresh；外部事件触发相关 capability refresh；后台只做低频、带 jitter 的 reconciliation。瞬时失败转 UNKNOWN/STALE，连续、有足够证据的失败才转 UNHEALTHY。这样可避免健康检查自身形成 HTTP/WSL/磁盘风暴。
+
+Cloud 常见 Bulkhead/Circuit Breaker 可以借思想，但不应机械引入库或复杂框架。[研究者建议] AVBD 最有价值的“bulkhead”实际上是：A/B 生命周期隔离、Worker 队列隔离、adapter timeout、每个外部依赖独立 retry budget、重任务并发上限。Circuit breaker 的最小实现可以只是“连续失败达到阈值后进入冷却期，不再立即调用该依赖”，无需引入分布式 resilience infrastructure。
+
+Reconciliation、性能与故障验证
+第11节　Reconciliation 与崩溃恢复
+
+Reconciliation 的输入应是 desired state + latest generation + last confirmed facts + current external observations + operation/attempt history，输出只是下一项允许执行或需要核验的动作。[研究者建议] 它不是“把上次函数再跑一遍”。
+
+建议四类触发：Runtime 启动后一次 targeted reconciliation；相关事件到达后的即时局部 reconciliation；用户动作后的显式核验；低频带 jitter 的后台 reconciliation。[研究者建议] 不建议持续高频轮询，也不建议周期性完整媒体树扫描。
+
+恢复决策：
+
+故障	重启后先读什么	下一步
+Runtime crash	desired/generation/Operation/Attempt	所有 running-like Attempt 先转待核验
+Worker crash	fence + last confirmed step	查询副作用，决定继续/终止
+子进程残留	owner generation + OS/process facts	stale tree 隔离后再恢复
+WSL/Docker 重启	dependency state + capability facts	只恢复受依赖影响任务
+Amane/Emby 离线	last confirmed external IDs/facts	WAITING_DEPENDENCY，退避
+API timeout	request correlation + external query	不假定失败，不盲重试
+DB 暂不可写	内存操作停止推进 durable side effect	恢复持久层后 reconciliation
+事件丢失	外部事实查询	事件只作 hint
+旧 Worker 恢复	generation/fence mismatch	禁止业务写入/副作用
+
+数据库不可写是特别关键的边界。[研究者建议] 如果下一步将产生新的不可逆外部副作用，而当前无法持久化其 operation/fence 事实，AVBD 应停止推进该步骤；否则可能产生“外部成功、本地无记录”的不可恢复窗口。对纯查询可以继续，对破坏性或不可逆动作则进入 WAITING/UNKNOWN，而不是赌内存状态。
+
+Retry budget 应按 dependency/operation type 区分，不做一个全局固定次数。[研究者建议] Google SRE 的原则是有限重试、退避、避免多层同时重试；这对本地 AVBD 一样适用，因为外部依赖离线时，无界 retry 仍会消耗 CPU、线程、网络、句柄并增加磁盘日志。
+
+第12节　性能和资源管理
+
+历史 5–10 秒桌面冻结必须继续保持 [UNKNOWN]。本轮不存在“Docker 已证实为根因”这一结论，也没有性能实测数据。[历史项目记录]
+
+假设矩阵：
+
+假设	需要证据	推荐工具
+UI thread 同步等待	UI delay + call stack/wait	WPR/WPA
+WaitForExit/process wait	process lifetime + thread wait	WPR/WPA
+stdout/stderr 堵塞	process/thread wait + app logs	ETW + logs
+WSL/Docker timeout	command/API duration timeline	app tracing + ETW
+NTFS/扫描/哈希	File I/O + Disk I/O	WPR/WPA
+SQLite lock/WAL checkpoint	DB duration + disk timeline	app timing + ETW
+Defender/Search interference	process/file I/O correlation	WPA
+CPU/GC/ThreadPool	runtime counters + CPU timeline	EventCounters + WPR
+handle leak	handle count trend	WPR/Process Explorer
+GPU/字幕推理	GPU activity timeline	WPR GPU profile
+磁盘队列峰值	disk utilization/IO time	WPA
+高频轮询风暴	request/process creation rate	app metrics + ETW
+
+Microsoft 的 WPR 基于 ETW，可记录 CPU、Disk I/O、File I/O、Networking、Heap、GPU、Handle 等专用 profile；WPA 提供 UI Delays、Processes、Disk Usage 等时间线，适合建立“冻结窗口 ±30 秒”的因果关联。
+ .NET EventCounters 可观察 CPU、GC、allocation rate、monitor lock contention、ThreadPool queue、working set 等低级运行指标，可作为第一层轻量趋势信号。
+
+性能预算建议仅为 [研究者建议][需要用户决策]，不是批准的验收标准：
+
+项目	初始研究目标	校准方式
+UI 命令反馈	P95 ≤ 500 ms 仅作候选	空闲/正常/游戏三基线
+UI 5s+ freeze	30 min 不应出现，仅作候选	ETW time correlation
+静稳全量扫描	0 个持续扫描	disk/file I/O baseline
+健康检查	无持续高频串行探测	每 dependency request rate
+后台 CPU	空闲时接近噪声基线	WPR + counters
+磁盘 I/O	无周期性大峰值	WPA disk timeline
+Worker 数量	有界、按工作量	process lifetime
+重任务	游戏模式暂停/降级	user-visible resource policy
+
+低开销本地诊断计划应分三层：平时仅保留小型结构化 duration/counter；问题出现时开启短时 WPR trace；只有可重复问题才做更详细 stack/profile。[研究者建议] 本轮不执行这些步骤。
+
+第13节　故障场景矩阵
+
+场景	初始条件 / 注入	预期状态	允许行为	禁止行为	恢复证据
+重复启动	RUNNING/STARTING 再 Start	幂等/同 generation intent	返回当前操作	第二 Worker	单一 active owner
+重复停止	STOPPING/STOPPED 再 Stop	幂等	等当前停止	重复强杀	tree/owned resource 已退出
+启停竞争	STARTING 时 Stop	新 generation 获胜	stale start 丢弃写入	旧回调置 RUNNING	desired+generation 一致
+停启竞争	STOPPING 时 Start	新 generation 记录 RUNNING	等安全停止后再启动	与旧 Worker 重叠接单	新 Worker fence 有效
+旧 Worker 迟到	g12 回调晚于 g13	stale	记录审计	更新 observed	CAS 拒绝
+父进程退出子进程存在	parent crash	DEGRADED/UNKNOWN	Supervisor 核验 tree	宣布 STOPPED	active child=0
+Worker 强杀	grace timeout	FAILED/UNKNOWN	最小强制 containment	宣布业务成功	外部副作用重新核验
+锁所有者崩溃	mutex abandoned	RECONCILING	接管后查事实	假设临界区完整	durable state consistent
+WSL 超时	CLI/API 超时	dependency UNKNOWN	退避、targeted verify	立即全 WSL restart	distro/业务事实
+Docker daemon 离线	API unreachable	A 对应能力 WAITING	保持 B	把 B 置失败	daemon 恢复+capability probe
+单容器故障	container unhealthy	相关 capability degraded	单容器恢复	重启 WSL/全部 A	API readiness
+Amane 离线	API unavailable	入库 WAITING	无关业务继续	阻塞 B/迅雷	Amane query success
+Emby 离线	Emby unavailable	B unavailable；A按能力	A 无关任务继续	停 A 全部	Emby readiness
+可选组件未配置	optional absent	DEGRADED/正常取决能力	提示 capability unavailable	START_FAILED 全局	capability matrix
+事件丢失	无 WS/event	状态可能 stale	低频 reconcile	永久等待事件	REST/事实核验
+状态库不可写	DB write fails	DEGRADED/PAUSED	查询、安全停	新不可逆副作用	durable write 恢复
+UI thread 阻塞	注入同步等待	UI degraded	后端继续/记录	UI 阻塞带死 Runtime	ETW UI delay
+磁盘 I/O 峰值	注入大 I/O	resource pressure	postpone background	启动哈希/全扫	Disk timeline
+5–10 秒冻结	可重复冻结	UNKNOWN until evidence	捕获时间线	先归因 Docker	WPR/WPA correlation
+
+锁 owner 崩溃后不能仅靠 mutex 已释放推断数据安全；Microsoft 明确将 abandoned mutex 视为可能意味着被保护的数据结构处于不一致状态。
+ Docker/WSL 的恢复范围也必须遵守其原生边界，而不是把 CLI 进程生命周期等同于 daemon/container/VM 生命周期。
+
+第14节　可靠性测试矩阵
+
+测试	类型	核心断言
+generation CAS	单元	stale generation 永远不能写新状态
+lifecycle transition	单元	非法转换被拒绝
+retry budget	单元	有界、退避、永久错误不重试
+batch/child aggregation	单元	父状态由子事实聚合
+start-start/stop-stop	隔离集成	幂等且只有一个 owner
+start-stop-stop-start race	隔离集成	latest generation wins
+双 Worker 同 Operation	隔离集成	fencing 只允许一个副作用执行者
+Worker process-tree stop	隔离集成	所有 owned process 退出
+child breakaway 模拟	隔离集成	未受管 child 被发现/状态不虚假成功
+forced kill during safe/unsafe phase	隔离集成	不可逆步骤进入核验而非重放
+DB temporarily unwritable	隔离集成	不推进不可逆 side effect
+API timeout-after-success	隔离集成	query-before-retry
+Amane offline	隔离集成	A capability 隔离；B 不受污染
+Emby offline	隔离集成	B 失败；A 无关能力继续
+Docker daemon offline	隔离集成	仅相关 capability 影响
+single container failure	隔离集成	最小恢复范围
+WSL command timeout	隔离集成	不自动全局 shutdown
+event loss/duplicate/reorder	隔离集成	reconciliation 收敛
+repeated start/stop soak	正式环境测试	无 residual Worker、handle 趋势异常
+idle resource baseline	正式环境测试	无持续扫描/高频 poll
+normal workload baseline	正式环境测试	CPU/I/O/latency 可解释
+gaming workload protection	正式环境测试	非必要重任务不争抢资源
+5–10s freeze reproduction	正式环境测试	ETW 可定位时间相关性
+A/B 独立体验	用户实际验收	A 故障不破坏正常 B，反之亦然
+UI feedback latency	用户实际验收	达到最终批准阈值
+shutdown/restart usability	用户实际验收	用户无需 PID/手工恢复
+
+“隔离集成测试通过”不能声明正式环境通过；“正式环境测试”也不能替代用户实际验收。[用户决定] 性能相关阈值必须在实际硬件上校准，尤其本轮未确认当前 CPU/GPU/存储/WSL/Docker 版本，因此不能把历史硬件当测试基准。[需要后续本地验证]
+
+设计原则、未决事项、下一轮与参考资料
+第15节　AVBD Runtime 设计原则 v1
+
+一个 lifecycle domain 只有一个 authoritative writer。 [研究者建议]
+用户意图写 desired；探测只写 observed，二者永不混写。 [研究者建议]
+所有会被新命令取代的长生命周期操作都用 monotonic generation/fence。 [研究者建议]
+旧 generation 可以留下审计事实，但不能改变当前业务状态。 [研究者建议]
+锁只保护短临界区；网络、WSL、Docker、进程等待期间不持业务锁。 [研究者建议]
+owned Worker 采用 cooperative stop → safe drain → bounded wait → force containment 的顺序。 [研究者建议]
+“主 PID 退出”从来不是整个 Worker 已停止的充分条件。 这与 .NET Process 对 descendant 状态的限制一致。
+Job Object 仅管理 AVBD 真正拥有的 Windows 进程树，不越权管理外部平台。 [研究者建议]
+A/B 与每个 capability 按真实依赖计算 availability，不存在全局健康 AND。 [研究者建议]
+事件用于唤醒，查询/持久化事实用于确认。 [研究者建议]
+UNKNOWN 只能触发核验，不能授权破坏性动作。 [用户决定]
+恢复从 last confirmed fact 继续，而不是从函数入口重放。 [用户决定]
+健康检查必须有 timeout、cache、backoff、jitter 和预算。 [研究者建议]
+恢复范围从最小对象逐级扩大，不先重启 Docker/WSL 全栈。 [研究者建议]
+性能调查先建立时间相关证据，再做归因。 WPR/WPA 提供跨 UI、CPU、进程、I/O 的统一时间线，适合这一原则。
+第16节　UNKNOWN 和用户决策事项
+
+当前需要后续本地权威证据确认的事项包括：AVBD 当前 Runtime 使用的 .NET 版本和进程模型；是否已经存在单写者或并发 Worker；A/B 当前实际 dependency graph；AVdb 的真实职责、进程、API 与数据所有权；Amane 当前版本及部署方式；Emby 当前运行方式；Docker 是 Docker Desktop、独立 Engine 还是其他方案；Docker 与 WSL 的实际拓扑；哪些 Worker/CLI 由 AVBD 创建；是否已有 Job Object、SCM service、Named Mutex、SQLite WAL、后台轮询、WPR/ETW instrumentation；当前线程、队列和资源并发上限。[需要后续本地验证]
+
+当前仍为 [UNKNOWN] 的历史问题包括：5–10 秒冻结根因；频繁启停后无法再次启动的具体竞态点；是否真实存在孤儿进程；是否存在 stdout/stderr 管道死锁；是否存在 SQLite/WAL checkpoint 或 Defender/Search 导致的 freeze；是否有旧 Worker 在新 generation 后继续写状态。[UNKNOWN]
+
+需要用户未来批准而非研究者自行决定的产品级事项主要有：最终 UI 向用户展示的 A/B 状态词典；是否接受 DEGRADED 作为一等用户状态；正式性能验收阈值；“游戏模式”采用自动检测还是用户显式策略；以及在本地验证证明长期后台守护确有必要后，是否将某个 Runtime 部分升级为 Windows Service。[需要用户决策] 当前没有证据要求现在就 Service 化。[研究者建议]
+
+第17节　第五轮研究建议
+
+第四轮没有发现需要推翻前三轮的基础问题，因此下一轮仍适合进入用户体验、交互设计与 Windows 桌面产品质量研究，但应把本轮 runtime 语义作为 UI 设计的硬输入。[研究者建议] 重点不是“重新画界面”，而是解决用户看到的状态如何忠实映射 desired / observed / lifecycle / capability / certainty / last_error，以及如何让 STARTING、WAITING_DEPENDENCY、DEGRADED、UNKNOWN、STOPPING、PARTIAL 等状态既准确又不把内部技术细节甩给用户。
+
+第五轮尤其应研究：用户点击 Start/Stop 后立即得到什么反馈；长期操作如何显示；A/B 独立性如何在界面上表现；部分可用如何解释；需要等待依赖时是否需要用户操作；错误信息如何给真实原因；重复命令如何幂等反馈；诊断入口如何不要求用户寻找 PID/WSL/container；以及 DPI、布局、列表位置保持和窗口关闭体验。[研究者建议]
+
+但第五轮不应在本轮自动启动。[用户决定] 本报告到此停止，等待主控审阅。
+
+第18节　完整参考资料
+
+本轮任务规范及前三轮输入来自用户提供的四轮研究文件：第四轮运行架构规范为本轮唯一完整任务规范。
+ 第三轮媒体资产身份与完整性规范提供 Operation/Attempt、FileObject/FilePath、UNKNOWN 与外部身份等继承原则。
+ 第二轮业务流程与状态模型提供 desired/observed、业务后置条件、恢复从最后确认事实继续等基础。
+ 第一轮产品定位与总体架构提供 AVBD 的 Windows 本地工作台定位、A/B 独立、模块化本地协调核心和历史问题背景。
+
+Microsoft Windows 进程生命周期与 Job Object 资料包括：Job Objects 总览、AssignProcessToJobObject、Nested Jobs、Job completion port 和 JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE；这些资料共同支持了本报告关于受管进程树、breakaway、nested job、active-process-zero、kill-on-close 与 Job Object 适用边界的判断。
+
+Microsoft .NET 进程资料包括 Process.Kill(entireProcessTree)、WaitForExit 和 StandardOutput；其中最关键的限制是 descendant 退出不能由主进程 WaitForExit 充分证明，以及重定向 stdout 在等待顺序错误时可能产生死锁。
+
+Windows Service/SCM 研究依据 Microsoft 的 Service/Restart Manager 指南与 Service Control Handler 说明，包括服务恢复设置、依赖、STOP/SHUTDOWN、STOP_PENDING、wait hint 和 shutdown deadline。
+
+WSL 研究依据 Microsoft WSL Basic Commands 与高级配置文档；它们明确区分 wsl --shutdown 的全 WSL2 VM 范围与 wsl --terminate <distro> 的单 distribution 范围。
+
+Docker 研究依据 Docker 官方 Compose startup/shutdown order、container healthcheck、restart policy、Compose workload specification、stop timeout 与 Docker Desktop WSL backend 文档；这些资料支持“Running ≠ Ready”“healthcheck ≠ business availability”“CLI ≠ daemon/container lifecycle”以及最小恢复范围原则。
+
+重试与级联故障研究依据 Google SRE 关于 overload、retry budget 与 cascading failures 的一手资料；核心适用思想是有界重试、退避、避免多层放大以及在故障时降低而非增加系统负载。
+
+Windows 性能诊断研究依据 Microsoft Windows Performance Recorder、Windows Performance Analyzer、WPR resource profiles 与 WPA graphs 文档；WPR 基于 ETW，可采集 CPU、Disk/File I/O、Networking、GPU、Handle 等资源事件，WPA 可将 UI Delays、进程生命周期、磁盘与 I/O 放在统一时间轴中。
+
+.NET 运行时轻量诊断依据 Microsoft EventCounters 与 dotnet-counters 文档，包括 CPU、GC、allocation、monitor contention、ThreadPool queue、working set 等运行指标。
+
+进程内后台生命周期参考 Microsoft .NET Generic Host、BackgroundService 和 Worker Service 官方资料。Generic Host 提供应用生命周期通知和 graceful shutdown timeout；BackgroundService 通过 cancellation token 配合 StopAsync 进行合作式停止。
+
+跨进程互斥与 CAS 研究依据 Microsoft Mutex、AbandonedMutexException 与 Interlocked/CompareExchange 官方资料；它们支持“abandoned mutex 必须重新核验状态”和“compare-and-swap 防陈旧写入”的基本模型。
+
+持久化并发研究参考 SQLite 官方 Isolation 与 WAL 文档。SQLite 明确说明同一数据库同一时刻只有一个 writer；WAL 主要改善 reader/writer 并发，而不是消除应用层对业务写入序列化和条件更新的需求。

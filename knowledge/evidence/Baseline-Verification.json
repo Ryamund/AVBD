@@ -1,0 +1,19 @@
+{
+  "baseline_zip": "AVBD-项目基线封存与Git建立-20261210.zip",
+  "bytes": 2601292,
+  "sha256": "9a698ad1bd41233bae72a27f0cd0591da2f9f58a03b6658f46d44cd9b759e822",
+  "crc": "PASS",
+  "members": 268,
+  "manifest_checks": 267,
+  "manifest_status": "PASS",
+  "git_bundle_sha256": "5c3fc24085a753aa4e264fe81971edc9d8c6b1e648390054417ac3d229cc461e",
+  "commit": "85f05a3ba3d16100c684c21a518a9bb2a5fb801b",
+  "tag": "avbd-baseline-1.0.19-ebc9eea3-20261210",
+  "tag_target": "85f05a3ba3d16100c684c21a518a9bb2a5fb801b",
+  "clean_before_overlay": true,
+  "tracked_files": 232,
+  "tracked_vs_archive_exact": 232,
+  "fsck_exit": 0,
+  "fsck_output": "",
+  "scope": "Cloud/Linux file and Git verification only. No Windows runtime, build, test or live services executed."
+}

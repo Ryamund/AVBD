@@ -1,0 +1,538 @@
+AVBD 产品级深度调研报告：测试体系、质量审计与正式发布工程
+研究基线与总体结论
+执行摘要
+
+本报告严格以《AVBD 产品级深度调研计划——第六轮：测试体系、质量审计与正式发布工程》为任务边界和权威规范；研究目标不是建立更多测试，而是建立一套能够证明“需求正确实现、业务事实真实成立、测试自身可信、审计具有独立性、正式部署与验收候选完全一致、失败可以真实回滚”的质量治理体系。
+
+核心结论是：AVBD 不应采用“测试数量 + 覆盖率 + 绿色报告 = 可发布”的质量模型，而应采用“可追溯业务事实 + 风险分层证据 + 独立复验 + 不可混用的 Build ID + 部署后身份核验 + 用户实际验收”的证明模型。 ISO/IEC/IEEE 29119 当前核心标准将测试过程、测试文档和测试技术分别系统化；ISO/IEC 25010:2023 将产品质量用于需求、测试目标和验收准则；IEEE 1012-2024 则明确区分“是否符合要求”与“是否满足预期用途和用户需要”。这些来源共同支持把 AVBD 的质量证明扩展到整个生命周期，而不是只验证代码单元。
+
+本轮建议形成 AVBD Quality Assurance & Release Governance Framework v1，其最低闭环为：
+
+用户需求 → 用户场景 → 业务意图 → 状态机 → 数据不变量 → 组件责任 → 外部接口契约 → UI 命令/状态 → 源码变更 → 测试用例 → 原始测试证据 → 独立审计 → Build ID → 构建载荷 → Release Manifest → 正式部署 → 部署后身份核验 → 用户实际验收 → 接受或回滚。
+
+其中，任何一个 P0 风险不能以“未测”“测试环境受阻”“临时白名单”“改了预期值”“重跑后绿了”“手工补救过了”等方式转化为 PASS。P0 的 FAIL、UNKNOWN、BLOCKED、NOT_TESTED 均应阻断正式发布。 [研究者建议]
+
+AVBD 最值得优先建设的不是大型 CI/CD 平台，而是五项较小但关键的制度能力：不可混用的 Build ID；需求—风险—测试—证据双向追溯；P0 负面副作用 Oracle；独立复验与候选冻结；Release Manifest 与部署后哈希/版本一致性核验。[研究者建议] 这符合 12207:2026 和 15288:2023 所体现的生命周期过程思想，同时避免把大型组织流程机械移植到单机 Windows 产品。两项标准都允许组织按实际生命周期和工程方法裁剪，而不强制某种开发模型。
+
+前五轮研究结论继承
+
+本轮完整继承以下不可回退基线。[用户决定][历史项目记录] 
+
+基线领域	第六轮必须保护的事实	质量体系中的直接含义
+下载器	Windows 迅雷是唯一正式下载器；qBittorrent 永久退役	所有取消/删除测试必须有“迅雷调用严格为 0”的负面断言
+取消	取消 AVBD 任务不操作迅雷，不删除本地文件，不改迅雷历史	不能只测状态值，要捕获 Downloader Adapter 的所有调用
+删除	删除影片不操作迅雷	迅雷零副作用成为 P0 Oracle
+Amane	原生负责发现、SCRAPE、Metadata、ORGANIZE；AVBD 不绕过原生 API 改业务数据库	契约测试与真实服务测试必须验证调用边界
+Emby	媒体库和播放；不是 A 的强制启动依赖	A 的启动可用性不能由 Emby 单点决定
+AVdb	精确职责尚未由当前本地权威证据确认	[需要后续本地验证]，测试设计不得虚构接口
+A/B	独立 desired/observed 生命周期	独立启停、故障隔离、generation 竞争属于核心 E2E
+文件身份	Path ≠ FileObject；硬链接与共享数据必须保护	删除前必须证明身份和引用关系；UNKNOWN 禁止破坏性动作
+运行模型	Generation、Fencing、Single Writer、CAS、Capability、Dependency readiness、Reconciliation	必须有状态转换、竞态和恢复测试，不能用 HTTP 200 代替
+UI	状态是后台真实事实的投影；核心命令必须可达	支持窗口尺寸/DPI 下不可达属于 P0
+
+需求编号亦保持原样：AVBD-REQ-001～036、AVBD-REQ-037～052 的正式原文若未恢复，继续标记 [UNKNOWN]，不猜写；AVBD-REQ-053～076 作为第五轮已存在需求编号保留，本报告不擅自改写其正式文本；第六轮新增候选要求从 AVBD-REQ-077 起。[研究者建议] 
+
+研究方法与证据分类
+
+本研究实际核实了当前公开可获得的标准版本。ISO/IEC/IEEE 29119 当前核心相关版本为 Part 1:2022、Part 2:2021、Part 3:2021、Part 4:2021；Part 5 已更新到 2024，Part 6 为 2021 Agile 指南，Part 8 模型测试截至本研究时仍处于制定过程中。不能把尚未发布的 Part 8 当成现行要求。
+ ISO/IEC 25010 当前为 2023 版；25023 仍为 2016 版；25040 已更新为 2024 版。
+ IEEE 1012 已更新到 2024。
+ ISTQB CTFL 当前公开材料采用 v4.0.1。
+
+ISO 9001 已于 2026 年 9 月发布 2026 版；ISO/IEC/IEEE 12207 已于 2026 年 4 月更新为 2026 版；15288 当前为 2023 版。对 AVBD 的使用只取其过程控制、利益相关方、配置管理、验证确认和持续改进思想，不建议追求形式化企业认证。
+
+本报告没有声称阅读了所有付费标准的完整正文。对于只能获得 ISO/IEEE 官方摘要、目录、OBP 预览或官方指导页的项目，证据仅支持其公开范围、版本和原则，不能扩张为未公开条款。[标准/官方资料]
+
+证据标签严格使用：
+
+标签	本报告中的含义
+[用户决定]	用户或第六轮规范已经明确，不再开放选型
+[历史项目记录]	过去报告/问题记录，不能视为当前环境已复验
+[标准/官方资料]	ISO、IEEE、NASA、Microsoft、ISTQB 等一手/官方来源
+[公开源码证据]	可公开核实的代码或规范实现证据
+[研究者建议]	本轮提出、尚未成为用户决定
+[需要后续本地验证]	只能通过 AVBD 当前本地权威工程/环境确认
+[UNKNOWN]	当前证据无法确认
+[需要用户决策]	业务或治理政策最终需主控决定
+
+NASA 的 Requirements Verification Matrix 示例要求需求具有唯一标识和明确来源，并把验证方法与需求对应；其系统认证框架将验证结果、报告等作为投入运行前的证据包。这对 AVBD 的追溯设计具有直接参考意义。
+ 但 NASA IV&V 对高关键任务要求的组织、管理和财务独立性显然高于 AVBD 所需；AVBD 应借鉴“证据和结论独立”而不是复制其组织结构。
+
+测试与追溯架构
+AVBD 测试架构
+
+[研究者建议] 建议采用八层测试架构，而不是按测试数量构造传统“测试金字塔”。低层负责快速定位，高层负责证明真实业务；每层都有明确证明边界。
+
+层级	主要职责	能证明	不能证明	推荐频率
+L0 静态与构建质量	编译、静态分析、依赖与配置/契约完整性	候选至少结构上可构建、契约完整	运行行为、业务成功	每次变更
+L1 单元/模型/属性测试	状态转换、后置条件、generation、批次聚合、命令权限、UI 状态投影	纯逻辑符合规则	文件系统、真实 API、真实 UI	每次变更
+L2 组件与契约测试	Amane/Emby/AVdb/迅雷/NTFS Adapter、UI↔Runtime 契约	边界语义、请求/响应契约	真实服务实际行为	每次相关变更
+L3 隔离集成	真实文件系统、真实持久化、进程生命周期；外部服务可 Stub	本地集成、重启恢复、并发	外部真实版本兼容	相关变更
+L4 真实服务集成	与正式版本一致的隔离 Amane/Emby/其他服务	API 和真实服务语义	全业务/UI	适配器、版本、发布候选
+L5 业务 E2E	从用户意图到业务后置条件	跨组件业务能否真正完成	实际窗口、正式安装身份	核心流程变更、RC
+L6 正式候选系统/UI	实际安装入口、窗口、DPI、后台进程、配置、依赖	发布候选是否以真实产品形态可用	用户是否自然理解	每个 RC
+L7 用户实际验收	用户真实任务	产品是否真正满足用户目标	不替代技术测试	正式发布后/最终批准前
+
+Microsoft 明确区分单元、集成等测试类型，并提醒高代码覆盖率本身不能证明测试质量；其当前测试指导也要求用契约测试防止 Mock 与真实服务发生语义漂移。
+ 因此 AVBD 的核心质量指标不应是“测试数”或“行覆盖率”，而应优先衡量：需求覆盖、状态转换覆盖、数据不变量覆盖、P0 副作用覆盖、故障场景覆盖、真实 E2E 覆盖和 Test Oracle 强度。[研究者建议]
+
+属性测试尤其适合 generation 单调性、状态机不变量、批次聚合以及“任何输入组合下 UNKNOWN 不授权删除”等规则；QuickCheck 的原始工作即通过声明属性并生成测试数据来寻找反例。
+ 模型测试则适合 A/B 生命周期、删除和取消状态机；变异测试适合小范围高风险纯逻辑，用“测试能否杀死刻意注入的小错误”来发现看似覆盖但断言薄弱的测试。IEEE TSE 的研究把 mutation adequacy score 明确定义为评价测试集合有效性的指标之一。
+
+需求追溯体系
+
+[研究者建议] AVBD 应建立“追溯图”，而不是单张 Excel 式矩阵。最小节点类型为：
+
+Requirement → Scenario → Intent → StateTransition → Invariant → Component → InterfaceContract → UICommand → ChangeSet → TestCase → EvidenceBundle → AuditConclusion → BuildID → Artifact → ReleaseManifest → DeploymentID → AcceptanceSession → RollbackID
+
+每条关联都需要：源 ID、目标 ID、关系类型、基线版本、创建/修改时间、审批状态。这样既能正向问“AVBD-REQ-X 是如何被证明的”，也能反向问“这个 DLL 为什么存在、这个测试到底证明了哪个需求、这个按钮对应哪一个业务命令”。
+
+NASA 的验证矩阵方法与 ISTQB 对 traceability 的强调都支持这种双向关系：准确追溯能够支持覆盖评价，并把验证证据与唯一需求关联。
+
+变更影响分析不能只以“修改了几个文件”为范围。建议由四种关系共同决定回归集：
+
+代码依赖 ∪ 业务状态依赖 ∪ 数据不变量依赖 ∪ 外部契约依赖。
+
+例如，修改 Metadata 清理规则，即使只改一个函数，也必须重新触发：删除状态机、共享 Metadata/Resource 不变量、Amane Adapter 契约、删除 E2E、P0 共享数据门禁和相关 Release Manifest 证据。[研究者建议]
+
+建议形成以下第六轮候选需求，全部仅为 [研究者建议]，不是已批准需求：
+
+ID	候选要求
+AVBD-REQ-077	每个发布候选拥有唯一、不可复用 Build ID
+AVBD-REQ-078	每份测试证据必须绑定 Source Snapshot、Build ID、测试版本和环境
+AVBD-REQ-079	P0 门禁不得由实施者单方面关闭、降级或修改预期以绕过
+AVBD-REQ-080	原始测试退出码、stdout、stderr、报告和全部重试历史必须保存
+AVBD-REQ-081	P0 的 UNKNOWN、BLOCKED、NOT_TESTED 与 FAIL 均阻断正式发布
+AVBD-REQ-082	正式部署后必须核验载荷、入口、实际进程和 Build ID 一致
+AVBD-REQ-083	数据库/配置迁移必须具备版本、记录、失败恢复与回滚证据
+AVBD-REQ-084	测试媒体、测试数据库、测试目录与正式媒体严格隔离
+AVBD-REQ-085	正式发布前必须存在逻辑独立的审计结论
+AVBD-REQ-086	外部 Mock 必须通过契约或真实服务测试控制漂移
+AVBD-REQ-087	Skip/Quarantine 必须有原因、责任人、期限；不得覆盖 P0
+AVBD-REQ-088	用户验收必须绑定实际部署 Build ID
+AVBD-REQ-089	取消和删除业务对迅雷边界必须具有零调用 Oracle
+AVBD-REQ-090	主视频身份未确认时禁止文件破坏性操作
+AVBD-REQ-091	旧 generation 不得提交覆盖新业务意图的状态或副作用
+AVBD-REQ-092	支持窗口尺寸/DPI 下核心命令必须可见、可达、可操作
+AVBD-REQ-093	每个正式发布必须保留并验证对应回滚身份
+AVBD-REQ-094	Release Manifest 必须绑定源码、工具链、载荷、测试、审计和回滚身份
+
+端到端业务测试
+
+业务 E2E 的基本 Oracle 应从“最后用户事实”反向构造，而不是从 API 返回值正向构造。IEEE 1012 把 V&V 区分为符合规定要求和满足预期用途/用户需要，这正是 AVBD 要区分“调用成功”与“用户目标成功”的原因。
+
+入库链应至少证明：下载完成证据成立 → 文件身份建立 → 接入/暂存成立 → Amane 已发现 → SCRAPE 结果成立 → ORGANIZE 真实完成 → 最终 FileObject/FilePath 再核验 → Emby 对应媒体可见 → 用户最终可访问。某个阶段只获得任务记录、HTTP 200 或“进程还活着”，最多证明局部调用，不是入库业务成功。[研究者建议]
+
+取消业务必须使用强 Oracle：
+
+断言	必须成立
+AVBD 任务状态	进入取消语义，且重启后保持
+迅雷 Adapter 调用	严格 0
+迅雷任务/历史	不被 AVBD 修改
+本地媒体删除调用	严格 0
+普通 Retry	不得复活已取消任务
+迟到旧 Worker	不得恢复取消前 generation
+UI	显示“已取消”，而不是要求用户操作迅雷
+
+删除业务必须先建立删除授权证据，再产生副作用。主视频 FileObject 身份不确定、共享 Metadata/Resource 引用无法确认、generation 已过期时，都不得把动作继续推进到破坏性步骤。[研究者建议] 删除结束后，必须分别验证物理文件、Emby 引用、Amane MediaFile、Metadata、Resource、Retained 项以及 UI 结果；“安全保留”不能显示为“完整删除”。
+
+A/B E2E 则必须同时验证独立 desired/observed、generation 和依赖可用性：重复启动、重复停止、启动与停止竞争、旧 Worker 迟到、外部服务离线、部分可用和恢复都应产生预定状态；A 的某项软依赖失败不得自动污染 B。[研究者建议]
+
+故障注入和恢复测试
+
+AVBD 不需要引入面向大型云平台的完整 Chaos Engineering 平台。更合适的是“故障点目录 + 可重复注入 + 有界影响 + 明确回滚”的轻量故障测试。[研究者建议] Microsoft 的可靠性测试指导同样强调故障注入应先在非生产环境验证并设置保护措施，而不是无控制地向生产系统制造故障。
+
+建议矩阵如下：
+
+故障	首选测试层	核心 Oracle
+API 超时	Stub/L3	不虚假成功；进入可重试/UNKNOWN
+请求成功但响应丢失	Stub + 实服务	恢复先核实外部事实，不重复副作用
+WebSocket 丢失/重复/乱序	Stub/L3	REST/持久事实最终收敛
+SQLite/状态库暂不可写	隔离 DB	不丢失已确认事实，不越过不可逆点
+Worker 崩溃	L3/L5	重启从 last confirmed fact 恢复
+子进程残留	正式候选实验环境	observed state 不得误报 STOPPED
+WSL 超时	隔离真实环境	只影响真实依赖能力
+Docker Daemon 离线	隔离真实环境	不污染无依赖 B
+Amane 离线	实服务集成	入库等待；无关能力继续
+Emby 离线	实服务集成	不得把 A 整体错误终结
+文件占用	真实测试目录	删除停止于安全状态
+File ID 变化	真实测试目录	破坏性操作为 0
+硬链接关系变化	真实测试目录	不误删共享 FileObject
+磁盘满	专用隔离环境	持久化/文件操作失败可识别和恢复
+程序突然退出	L3/L5	generation/Attempt/事实可恢复
+Windows 重启	专用正式候选环境	启动后 Reconciliation 正确收敛
+
+每个恢复用例都应保存七类事实：故障前已确认事实、故障注入点、故障后的真实状态、重启后观察结果、允许的下一步、明确禁止的重复副作用、最终业务状态与证据。[研究者建议]
+
+并发矩阵至少覆盖：重复命令；双 Worker；generation 竞争；CAS 失败；父批次/子任务竞争；Metadata/Resource 引用竞争；移动与删除竞争；取消与后台执行竞争。所有竞态测试的首要断言不是“最终某字段正确”，而是旧 generation 永远不能提交新 generation 已禁止的副作用。
+
+测试可信度与审计治理
+测试真实性与质量审查
+
+Test Oracle 是 AVBD 测试体系的核心。Oracle 不是“expected=true”，而是“用什么独立事实判断正确”。Oracle 问题在软件测试研究中长期存在；规格、模型、契约、变形关系等都可以为自动 Oracle 提供依据，但复杂业务仍可能需要用户意图作为最终判断来源。
+
+建议每个关键测试在注册时声明六项内容：[研究者建议]
+
+字段	示例
+Proof Claim	“取消 AVBD 任务不会操作迅雷”
+Oracle Source	Downloader Adapter 调用审计 + 迅雷历史只读快照
+Positive Assertions	AVBD 进入 CANCELLED
+Negative Assertions	迅雷调用=0；文件删除调用=0
+Proof Boundary	证明 AVBD 边界，不证明迅雷内部实现
+Required Evidence	原始调用日志、状态快照、Build ID、退出码
+
+Mock/Stub/Fake 的可信边界必须受控。Microsoft 当前测试指导明确指出，应通过契约测试避免 Mock 与真实服务 API 悄然漂移。
+ AVBD 因而应采用：
+
+替身	能证明	不能证明	AVBD 用法
+Mock	调用参数/次数/禁止调用	真实 API 行为	迅雷零调用、删除 API 禁止路径
+Stub	故障响应、乱序、超时	完整服务状态	异常与恢复
+Fake	有状态业务替代	正式版本兼容	快速隔离集成
+Contract Test	请求/响应契约一致	业务全链成功	外部 Adapter
+Real Service	实际版本 API 行为	用户全流程	Amane/Emby 等真实集成
+E2E	跨组件业务事实	所有异常空间	发布候选
+
+NTFS 的 File ID、硬链接、共享模式等属于文件系统真实语义，最终不能只由 Fake 证明；应在隔离的真实 NTFS 测试区域验证。[研究者建议] 当前 AVBD 正式媒体所在卷、测试卷文件系统及权限模型属于 [需要后续本地验证]。
+
+白名单、Fixture 与 reviewedHashes 应成为测试证据完整性机制，而不是允许绕过测试的机制。建议：关键测试文件、P0 Fixture、Oracle 数据和预期结果进入版本化注册表；哈希变化必须被显式审查；删除 P0 测试、修改期望值或扩大白名单本身应触发质量门禁。[研究者建议]
+
+Flaky Test 不能通过“多跑几次最后绿了”消失。Google 的公开工程经验指出，flaky 结果会降低测试信号，并需要持续检测、跟踪和修复；仅标记 flaky 会带来忽略真实缺陷的风险。
+ 推荐保留每次 Attempt，而不是覆盖旧结果：第一次 RED、第二次 GREEN 和第三次 GREEN 应同时存在，最终状态是“FLAKY/待调查”，不是简单 PASS。[研究者建议]
+
+每一次正式测试执行至少保留：
+
+Build ID / Source Digest / Test Plan Version / Test Binary Digest / Environment Fingerprint / Command / Start / End / Exit Code / Total / Passed / Failed / Skipped / Raw stdout / Raw stderr / Raw Report / Retry History / Evidence Digest
+
+P0 用例的任何一次失败都必须进入发布审计证据，即便后续已经修复。
+
+测试覆盖指标应调整优先级：[研究者建议]
+
+P0 风险覆盖率；
+需求覆盖率；
+状态转换与数据不变量覆盖率；
+故障/恢复场景覆盖率；
+真实业务 E2E 覆盖率；
+接口契约覆盖；
+选择性 mutation score；
+branch/condition coverage；
+line coverage。
+这不是否定代码覆盖率，而是拒绝把它当作业务可靠性的替代品。
+
+独立工程审计
+
+IEEE 1012 将 V&V 放在完整系统、接口、运行环境和用户语境中，而 NASA IV&V 对高关键项目进一步要求技术、管理和财务独立。
+ AVBD 无需复制 NASA 的组织级 IV&V，但必须落实逻辑独立。[研究者建议]
+
+建议角色如下：
+
+角色	可做	不应自行批准
+实施者	修改源码、解释设计、修复缺陷	自己修改 P0 判定后宣布通过
+测试执行者	对冻结 Build 执行测试	删除失败证据
+独立审计者	从需求和风险重新取样；复验 P0；核实证据链	修改候选代码后继续作为同一审计结论
+发布责任人	检查 Gate 和 Manifest；决定是否晋级	用口头说明覆盖 P0 FAIL
+用户验收者	验证实际任务是否自然完成	替代底层技术核验
+
+“另开一个 AI 对话”不能自动成为独立审计。真正的独立性来自：候选 Build 已冻结；审计清单从需求/风险独立生成；原始证据不可由实施者覆盖；P0 由审计方独立复验；发布批准和实施结论分离；测试预期/白名单变更进入单独审查。[研究者建议]
+
+审计证据建议分为 E0～E6：
+
+源码静态审查 → 独立单元/契约复验 → 隔离集成 → 真实服务 → 正式候选只读核验 → 正式候选业务验证 → 用户实际验收。
+
+低级证据不能外推高一级结论。例如，“源码中没有调用迅雷的代码”不是“取消业务实际执行时迅雷调用严格为 0”的充分证据。
+
+QualityGate 设计
+
+建议 QualityGate v1 采用九道门：
+
+Gate	内容	常规触发
+G0	需求、风险、影响范围、测试映射完整	每次变更
+G1	Build/静态/配置/契约完整性	每次变更
+G2	单元、状态机、属性、不变量	每次相关变更
+G3	Adapter 契约与 Mock 漂移	外部边界变更
+G4	隔离集成、持久化、并发、恢复	状态/存储/Runtime 变更
+G5	真实服务与关键业务 E2E	RC、适配器变更
+G6	实际 UI、DPI、入口、Runtime	RC
+G7	独立审计 + Release Manifest + Build Identity	正式发布前
+G8	正式部署后身份与业务核验	部署后
+G9	用户实际验收	最终接受前
+
+测试选择应由影响图决定，避免“改一行文案就跑完整灾难恢复”，也避免“只改一个共享函数所以只跑一个单元测试”。[研究者建议]
+
+发布状态应严格区分：
+
+DEVELOPMENT → VERIFIED → RELEASE_CANDIDATE → READY_FOR_APPROVAL → DEPLOYED → READY_FOR_USER_TEST → USER_ACCEPTED
+
+出现需要退回的发布问题进入 ROLLED_BACK。代码完成、测试通过、审计通过、构建成功、部署成功和用户接受是不同事实，不能共用一个“完成”状态。[研究者建议]
+
+发布、版本与环境治理
+Release Engineering
+
+SLSA v1.2 的 Build Track 将 provenance 定义为关于谁构建、用什么过程、输入是什么的证据；其 Source Track 则关注源代码修订的可信形成过程。
+ SLSA 同时明确区分 SBOM 与 provenance：SBOM 更偏向产物中的细粒度组件信息，provenance 更偏向构建过程和输入，两者不能互相替代。
+
+AVBD 不需要为了“合规感”完整部署 SLSA 基础设施，但应该借用其最实用的思想。[研究者建议]
+
+推荐身份模型：
+
+身份	作用
+Product Version	用户理解的产品版本
+Build ID	唯一标识一次候选构建
+Source Snapshot ID	绑定该构建的源码快照
+Source Digest	防源码混用
+Dependency Lock Digest	记录依赖集合
+Toolchain ID	记录构建工具链
+Artifact Digest	确认每个 EXE/DLL/资源文件
+Configuration Schema Version	确认配置兼容性
+Database Schema Version	确认数据兼容性
+Release Manifest ID	把上述身份汇总
+Deployment ID	标识一次真实部署
+Rollback Build ID	明确对应回退版本
+
+Product Version 不应承担 Build ID 的职责。同一个“1.0.x”标签下如果出现两个不同二进制产物，就必须拥有两个不同 Build ID。[研究者建议]
+
+Release Manifest v1 至少包括：
+
+ProductVersion, BuildID, SourceSnapshotID, SourceDigest, BuildTimestamp, Toolchain, DependencyLockDigest, PayloadFileList, SHA256 per file, FileVersion/ProductVersion, ConfigSchema, DbSchema, TestEvidenceIDs, AuditReportID, P0 Gate Result, SBOM ID, Provenance ID, Signature Status, RollbackBuildID
+
+敏感配置只记录类型、路径或安全摘要，不记录 Token、Cookie、密码。[研究者建议]
+
+SBOM 可采用 SPDX 或 CycloneDX 等成熟格式，但是否立即生成应根据 AVBD 当前依赖管理方式判断；Provenance 与 SBOM分别解决“里面有什么”和“怎样构建出来”。[研究者建议] 可复现构建应作为后续成熟度目标，而不是 v1 的强制发布前置；v1 更重要的是源码摘要、工具链、依赖锁和产物 SHA-256 能够把候选唯一锁定。
+
+Windows 可执行产物若已有签名基础，应逐步对受支持的发布产物进行 Authenticode 签名和时间戳；Microsoft 说明 Authenticode 用于确认二进制完整性和发布者，时间戳可以延续签名的可验证性。
+ 当前 AVBD 是否已经使用代码签名、使用何种证书或签名服务属于 [需要后续本地验证]。
+
+版本和回滚治理
+
+正式部署后的核心问题不是“安装器说成功”，而是证明：
+
+Release Manifest → 发布包 → 安装目录 → EXE/DLL → 实际运行进程 → 后台 Runtime/Service → 桌面入口 → 配置 → DB Schema
+
+全部属于同一 Build ID。[研究者建议]
+
+部署后应至少只读核验：完整载荷 SHA-256；PE 文件版本；实际进程映像路径；进程映像哈希；桌面快捷方式目标与参数；后台服务/Worker 对应二进制；配置 Schema 和非敏感摘要；数据库 Schema；与发布绑定的关键外部组件版本。[研究者建议] 当前 AVBD 是否使用 Windows Service、什么安装器、快捷方式结构、实际运行目录、.NET 版本和配置技术全部属于 [需要后续本地验证]。
+
+安装技术不应在本轮擅自迁移。Windows Installer 提供事务式安装回滚能力；MSIX 有自身的包身份、更新和降级模型。
+ 但这些能力不能直接证明 AVBD 应迁移到 MSI 或 MSIX。[研究者建议] 特别是 Microsoft 的 MSIX 降级文档明确指出，安装旧包不会自动撤销新版写入的 app data，这说明二进制降级本身不等于数据回滚。
+
+数据库迁移因而必须单独治理。通用策略为：[研究者建议]
+
+Schema Version → Pre-migration Backup → Migration Journal → Forward Migration → Post-migration Verification → Compatibility Decision → Rollback/Test Restore Plan
+
+如果新版已经执行不可逆数据变换、删列或结构迁移，仅恢复旧 EXE 可能完全不足。是否能够事务回滚、是否使用 WAL、是否采用 ORM Migration、备份粒度和真实数据库产品均为 [需要后续本地验证]，不能预设 AVBD 当前使用 SQLite 或某个 .NET ORM。
+
+回滚也需要测试。至少应证明：回滚包文件哈希正确；配置兼容；数据库可以恢复或旧程序能够读取当前 Schema；入口恢复；后台 Runtime 恢复；部署后的实际版本重新匹配目标 Rollback Build ID。[研究者建议]
+
+测试环境与数据隔离
+
+建议环境分层：
+
+环境	可做	禁止
+Unit	纯逻辑	正式文件/API
+Isolated FS	测试目录中的 File ID/硬链接/锁	正式媒体
+Isolated DB	迁移/崩溃/并发	正式 DB
+Adapter Stub	API 故障、乱序、重复	声称证明真实服务
+Amane Lab	真实 API/版本兼容	正式业务数据
+Emby Lab	媒体库行为	正式媒体库污染
+WSL/Docker Lab	生命周期/故障	擅自操作正式实例
+Full E2E Lab	合成资产全链路	正式媒体
+Formal Candidate	安装、入口、只读身份、受控业务验证	为测试凭空创建正式影片
+User Acceptance	用户原本要做的真实业务	Agent 自动挑选正式影片
+
+所有测试数据必须具备明确 Test Asset 标识，测试清理仅能作用于明确测试根目录并再次核验身份；不能把路径前缀匹配当成唯一删除授权。[研究者建议]
+
+对于真实业务验收，最安全的模型是：用户自行选择本来就准备取消或删除的业务对象；系统自动采集技术证据；Agent 不增加业务范围、不自动挑选正式媒体、不为测试要求创建 API Key 或进行无关认证。[研究者建议]
+
+端到端质量链与门禁
+完整质量追溯链
+
+下面给出三个完整示例。由于本轮禁止读取或修改当前 AVBD 工程，源码路径、实际 API 名、当前服务版本和测试框架均明确保留为 [需要后续本地验证]。
+
+取消 AVBD 入库任务
+
+追溯环节	应绑定的内容
+用户需求	取消 AVBD 自身处理，不操作迅雷 [用户决定]
+用户场景	用户选错入库任务
+业务意图	CANCEL_AVBD_PROCESSING
+状态机	Processing/Waiting → CancelRequested → Cancelled
+不变量	Downloader side effect = 0；File delete = 0
+组件责任	AVBD Runtime 取消自身后续工作
+外部契约	迅雷 Adapter 禁止调用
+UI	“取消任务”；完成后“已取消”
+源码修改	ChangeSet ID、文件路径 [需要后续本地验证]
+测试	单元 + Adapter 负面断言 + 重启恢复 + E2E
+原始证据	Downloader 调用日志=0；文件删除调用=0；状态持久化
+独立审计	复验 P0、检查测试未被改弱
+Build	固定 Build ID
+Manifest	包含对应测试证据 ID
+部署	部署该 Build ID
+部署后核验	实际进程哈希/入口与 Manifest 一致
+用户验收	用户取消真实 AVBD 任务
+接受/回滚	无迅雷副作用且状态正确则接受；否则回滚
+
+删除影片
+
+追溯环节	应绑定的内容
+用户需求	安全删除影片；不操作迅雷；共享数据不误删
+用户场景	用户删除已选定影片
+业务意图	DELETE_ASSET
+状态机	Preflight → IdentityVerified → SideEffects → Verify → Outcome
+不变量	main video certainty 足够；共享 Metadata/Resource 不误删；旧 generation 无权提交
+组件责任	AVBD 协调；Amane 原生 API 管理其数据；Emby 管其媒体库；NTFS 管文件
+外部契约	Downloader=0；Amane 原生边界；Emby 删除/刷新边界
+UI	显示删除范围、部分完成、安全保留、UNKNOWN
+源码修改	[需要后续本地验证]
+测试	File ID/Hardlink、shared metadata/resource、API 响应丢失、文件占用、E2E
+原始证据	pre/post identity、API 原始结果、零迅雷调用、残留关系
+独立审计	重点复验 destructive authorization
+Build	固定 Build ID
+Manifest	含 P0 删除门禁证据
+部署	同一 Build ID
+部署后核验	哈希、版本、DB Schema、Runtime 一致
+用户验收	由用户选择原本计划删除的影片
+接受/回滚	有误删、虚假成功或 UNKNOWN 破坏性操作即拒绝并回滚
+
+A/B 启停
+
+追溯环节	应绑定的内容
+用户需求	A/B 独立启动停止
+用户场景	用户单独启停 A 或 B
+业务意图	SET_DESIRED_STATE(A/B)
+状态机	desired/observed + generation + readiness
+不变量	stale generation 不覆盖新命令；A 的无关故障不污染 B
+组件责任	Lifecycle Manager 负责协调
+外部契约	真实依赖按 capability 图判断
+UI	STARTING/RUNNING/STOPPING/PARTIAL/UNKNOWN 等真实投影
+源码修改	[需要后续本地验证]
+测试	重复启停、stop→start 竞争、旧 Worker、子进程残留、依赖离线
+原始证据	generation 序列、进程/服务事实、依赖 readiness、UI 状态
+独立审计	独立执行竞态和故障场景
+Build	固定 Build ID
+Manifest	关联 Runtime 测试证据
+部署	同一候选
+部署后核验	实际 Runtime/入口/后台身份一致
+用户验收	用户独立启动和停止 A/B
+接受/回滚	状态真实、重复启停稳定、无跨污染才接受
+
+P0/P1/P2/P3 发布门禁
+
+建议发布规则如下：[研究者建议]
+
+等级	定义	FAIL	BLOCKED / NOT_TESTED / UNKNOWN	可否带限制发布
+P0	数据损失、误删、未授权副作用、虚假成功、严重安全/核心可达性	立即阻断	立即阻断	否
+P1	核心业务无法完成或无法恢复	阻断	原则上阻断	只有功能被正式移出发布范围且重新基线才可能
+P2	非核心功能/体验缺陷	可评估	可评估	可 PASS_WITH_LIMITATIONS
+P3	维护性/未来扩展	不必阻断	不必阻断	可延期
+
+七项 P0 必须逐一独立放行：
+
+P0 风险	必须满足的放行证据	防绕过措施
+虚假成功	未完成/UNKNOWN 时 UI 和业务 Outcome 绝不为完整成功	Oracle 独立于实现；状态模型测试 + E2E
+错误外部副作用	取消、删除期间迅雷调用严格 0	Adapter 调用记录；P0 负面断言不可白名单
+UNKNOWN 被错误终结	UNKNOWN 不授权成功或破坏性后续步骤	状态转换属性测试
+共享数据误删	共享 Metadata/Resource 存在时删除调用为 0	引用 Fixture + 真实服务复验
+旧 generation 覆盖新操作	stale token 写入/副作用均被拒绝	并发测试和持久化证据
+主视频身份不确定仍删除	File ID/身份不足时所有破坏调用为 0	真实文件系统测试 + 负面 API 断言
+核心 UI 操作不可达	支持窗口尺寸/DPI 矩阵中核心按钮可见、可操作	实际窗口/自动化/用户验收证据
+
+防绕过机制应至少包括：P0 测试注册表独立于实现变更；测试/Fixture/expected-output 变更触发独立审查；原始 RED 不覆盖；Gate Policy 版本和摘要进入 Release Manifest；测试选择由需求/风险映射产生而不是实施者临时指定；冻结候选 Build 后再独立复验；证据缺失 fail closed。[研究者建议]
+
+UNKNOWN 和用户决策事项
+
+当前必须保持 UNKNOWN 或后续本地验证的事项如下：[需要后续本地验证][UNKNOWN]
+
+项目	原因	第七轮/工程前所需证据
+当前 AVBD 源码结构	本轮禁止工程审查	当前权威 Source Snapshot
+UI 框架及 .NET 版本	外部研究不能确定	项目文件/运行时清单
+当前 Windows 版本	历史环境不能视为当前事实	本地只读版本证据
+当前数据库产品/Schema	本轮未查本地	DB 类型、Schema、journal/migration 机制
+当前安装方式	不能假设 MSI/MSIX/自解压	发布脚本/安装清单
+是否使用 Windows Service	未确认	服务定义和 Runtime 结构
+当前签名机制	未确认	证书/签名流程非敏感记录
+AVdb 精确职责	前五轮仍未有权威本地证据	代码/API/配置/数据所有权
+Amane 当前实际版本/API	历史版本不能代替当前	本地版本和官方对应资料
+Emby 当前版本	未确认	正式实例版本
+迅雷桥接真实实现	未审查	Adapter/API 边界
+REQ-001～052 正式原文	当前未完整恢复	历史正式需求基线
+REQ-053～076 正式逐条文本	本轮规范只确认编号范围	第五轮正式需求清单
+
+需要用户决策的事项主要不是技术选型，而是治理政策：[需要用户决策]
+
+P2 是否允许带限制发布，以及批准者是谁。
+正式用户验收前是否要求所有 P1 都为 PASS，建议“是”。
+Test Evidence 和 Release Evidence 的保留周期。
+是否在成熟阶段采用正式代码签名/SBOM/Provenance 作为强制门禁。
+“删除影片”与“彻底清理所有可安全清理关联数据”是否保持单一业务命令；此前数据模型研究尚未将此研究者建议转化为正式用户决定。
+AVBD Quality Assurance Framework v1
+
+整体框架可压缩为六个不可替代的证明层：
+
+Requirement Proof → Behavioral Proof → Integrity Proof → Independent Proof → Release Identity Proof → User Proof
+
+它的最低原则为：[研究者建议]
+
+业务成功由后置条件和真实事实定义，不由 HTTP 200、PID、任务记录或单一 DB Status 定义。
+负面副作用与正面结果同等重要；对于 P0，很多最重要的 Oracle 是“某调用必须永远不发生”。
+Mock 只是隔离工具，不是正式服务证明；外部边界必须拥有契约测试和选定的真实服务测试。
+测试报告必须可回到原始执行证据，所有重试都保留。
+测试预期、Fixture、白名单和 P0 用例本身也属于审计对象。
+独立性通过冻结输入、独立取样、独立复验和发布批准分离实现，而不是靠“另一个 Agent 自称独立”。
+Build ID 是贯穿源码、测试、审计、载荷、部署、用户验收和回滚的主发布身份。
+正式部署必须进行反向核验：实际运行二进制和入口是否真的是已审查候选。
+数据迁移与程序回滚是两个不同问题。
+用户验收是质量链最后一环，不是用来补偿前面缺失的技术验证。
+下面把本轮最重要建议按任务规范要求统一评价：
+
+重要建议	解决问题	适用范围/AVBD 价值	复杂度	更简单替代	验证/验收	失败处理
+八层风险测试架构	局部测试冒充产品完成	全产品；建立证明边界	中	先只建设 P0 所需层	每层有独立证据和边界	缺层则不外推结论
+双向追溯图	无需求代码、无测试需求	全生命周期	中	初期用版本化矩阵	任一发布能力可正反查询	缺链接则 Gate G0 FAIL
+强 Test Oracle	虚假 PASS	P0/核心业务	中	先覆盖七项 P0	负面/正面事实均被证明	Oracle 不足则 NOT_TESTED
+有界故障注入	正常路径通过但恢复失败	Runtime/外部接口	中	Stub 注入起步	恢复到正确最终事实	不可恢复则 P1/P0
+原始证据不可覆盖	重跑洗绿、手工改报告	全测试体系	低—中	append-only 文件包	任一摘要可追溯原始执行	证据缺失则无效
+逻辑独立审计	自测自批	RC/正式发布	中	P0 独立复验起步	审计输入、执行、结论分离	无独立证据不得晋级
+P0 不可绕过 Gate	白名单/跳过绕过重大缺陷	正式发布	低	无更弱安全替代	七项全部 PASS	任一非 PASS 阻断
+Build ID + Manifest	旧 DLL/新入口混装	所有正式发布	低—中	先 Build ID + SHA256	部署后全链一致	不一致回滚
+迁移/回滚双治理	旧 EXE 无法读新 DB	有 Schema 变更的发布	中	无 Schema 变化时简化	隔离恢复测试通过	迁移失败停止部署
+环境/媒体隔离	测试破坏正式资产	所有集成/E2E	中	独立根目录+DB 起步	清理范围证明只命中测试对象	越界立即 P0
+
+ISO/IEC 25023 明确指出质量度量不应由标准替不同产品预设统一“及格值”，数值阈值需要结合系统、完整性等级和用户需要定义。
+ 因此 AVBD 未来可以设置成功率、恢复率、UI 可达率等量化指标，但不得把外部标准中的通用框架伪装成已经批准的 AVBD 数值 SLA。
+
+后续研究与参考资料
+第七轮研究建议
+
+第七轮不应立即成为“代码整改任务书”。其合理使命应是把前六轮成果收敛为一份AVBD 目标产品与目标工程基线，再由主控决定实施顺序。[研究者建议]
+
+优先综合的对象应是：
+
+产品需求基线 → 八个业务状态机 → Asset/FileObject/ExternalReference 数据模型 → Runtime/generation/reconciliation → UI 状态与命令 → Test Oracle → QualityGate → Build/Release Identity
+
+第七轮首先需要恢复并冻结需求原文，尤其是 AVBD-REQ-001～076；其次获取当前权威 Source Snapshot、实际部署机制、数据库/Schema、Amane/Emby/AVdb/迅雷桥接真实版本和接口；然后做“目标架构 vs 当前实现”的差距矩阵。没有这些本地权威事实前，不应直接产生可以执行的大规模代码改造计划。[研究者建议]
+
+真正的第七轮输出应把差距分为：P0 安全缺口、P1 核心业务缺口、追溯/证据缺口、运行可靠性缺口、UI/用户验收缺口、发布供应链缺口；随后形成分阶段整改路线，并确保每项工程任务在开始前已经具有 Requirement ID、影响分析、测试 Oracle、QualityGate、回滚策略和验收证据格式。这一方向与 12207/15288 的生命周期过程思想一致，也符合 25010/25040 将质量目标、评价和验收贯穿生命周期的做法。
+
+本轮研究到此停止；没有修改 AVBD 源码、数据库、配置、QualityGate 或部署，也没有启停服务、执行系统命令、控制桌面、创建/删除媒体或自动开展第七轮。
+
+完整参考资料
+
+本轮使用的主要一手和高质量资料包括：
+
+领域	资料及本轮使用范围
+软件测试标准	ISO/IEC/IEEE 29119-1:2022、29119-2:2021、29119-3:2021、29119-4:2021；用于测试概念、过程、文档与技术边界。
+产品质量	ISO/IEC 25010:2023、25023:2016、25040:2024；用于质量模型、量化测量与评价框架。
+V&V	IEEE 1012-2024；用于验证、确认、预期用途和生命周期证据。
+需求追溯	NASA Systems Engineering Handbook；用于 Requirement Verification Matrix、验证/确认和认证证据链思想。
+独立审计	NASA Software IV&V Handbook；用于技术/管理独立性、基于风险的独立 V&V 思想。
+测试方法论	ISTQB CTFL v4.0.1；用于测试原则、测试活动和追溯思想。
+Mock/契约/测试治理	Microsoft Testing Guidance；用于契约测试、防 Mock 漂移和失败测试治理。
+故障注入	Microsoft Reliability Testing Guidance；用于有界故障注入和非生产优先原则。
+Flaky Test	Google Testing Blog；用于 flaky 检测、重试不可替代修复、保留真实失败信号。
+Property-based Testing	Claessen & Hughes, QuickCheck, ICFP 2000；用于属性和随机反例驱动测试。
+Mutation Testing	Jia & Harman, IEEE TSE；用于 mutation score 与测试集合有效性分析。
+生命周期工程	ISO/IEC/IEEE 12207:2026、15288:2023；用于生命周期、配置、验证、利益相关方与过程裁剪。
+质量管理	ISO 9001:2026；仅借鉴过程控制、改进和质量管理思想，不把企业认证机制机械套入 AVBD。
+软件供应链	SLSA v1.2 Build/Source Tracks；用于 Build provenance、源与产物身份。
+SBOM 与 Provenance	SLSA FAQ 对两者的边界说明；用于避免把 SBOM 与构建证明混为一谈。
+Windows 签名	Microsoft Authenticode 与 SignTool 文档；用于二进制完整性、发布者和时间戳研究。
+Windows 安装与回滚	Microsoft Windows Installer rollback；用于事务式安装回滚能力研究。
+MSIX 降级	Microsoft MSIX downgrade；用于证明程序包降级并不会自动恢复新版已经修改的应用数据。
+AVBD 本轮规范	《AVBD 产品级深度调研计划——第六轮：测试体系、质量审计与正式发布工程》。

@@ -1,0 +1,607 @@
+AVBD 产品级深度调研报告：第二轮——核心业务流程、统一状态模型与跨组件事务设计
+执行摘要、第一轮继承与研究方法
+本轮严格限定为目标业务模型研究，不对 AVBD 源码、数据库、部署、服务、桌面、媒体文件或系统配置实施任何修改，也不把历史问题描述当成当前 1.0.18 源码审计结论。第二轮任务规范明确要求研究统一状态模型、八类核心业务状态机、业务后置条件、错误分类、批次聚合、恢复、用户操作词典、需求追溯、测试矩阵与风险，并明确迅雷、Amane、Emby、NTFS、A/B 的既定边界。
+ 第一轮研究计划则已经把 AVBD 定义为 Windows 本地媒体自动化工作台，并把“用户管理影片而不是管理软件本身”、持久化恢复、幂等、安全删除、故障隔离等作为产品约束。
+
+[用户决定] 本轮直接继承的不可变约束是：Windows 迅雷为唯一正式下载器；qBittorrent 永久退役；取消 AVBD 任务不调用迅雷 API、不暂停迅雷、不删除迅雷任务或历史、不删除本地文件；删除影片同样不通知或修改迅雷；Amane 原生负责发现、SCRAPE、Metadata、ORGANIZE，AVBD 负责协调、文件身份、持久化、核验和恢复；WebSocket 只提供通知，事实以 REST 查询和 AVBD 持久化记录核实，低频对账补偿事件遗漏；Emby 是媒体库与播放组件而不是 A 的强制启动依赖；A、B 独立；无法确认 NTFS 文件身份或共享关系时禁止破坏性操作。
+
+外部研究的核心结论彼此一致。UML/PSSM 将状态机定义为事件触发的状态与转换模型，并允许通过 composite state、region 和 submachine 将复杂行为分解，而不是把所有事实压进一个枚举；模型测试研究也指出，状态模型可以直接生成测试，但组合维度过多会导致状态空间爆炸，因此需要分解。
+ Microsoft 的补偿事务与 Saga 文档明确区分继续前进、重试、补偿和不可逆点，并指出补偿不一定恢复到原始状态，也不能假定所有步骤均可逆。
+ AWS 的 Saga 与 Transactional Outbox 指南进一步说明，多步骤工作应保留本地事实，并在跨系统通知可能重复时要求消费者幂等；这不等于 AVBD 必须引入消息中间件。
+
+成熟媒体工具也提供了一个重要旁证：Sonarr 的队列对象同时暴露 Status、TrackedDownloadStatus、TrackedDownloadState、状态消息和错误，而不是一个总状态；Emby 则把当前 TaskState（Idle/Cancelling/Running）和上一次执行结果 TaskCompletionStatus（Completed/Failed/Cancelled/Aborted）分开；Jellyfin 公共源码保持类似结构；Plex Activities 又单独表达进度和 cancellable，并允许 WebSocket/EventSource 发送实时通知。
+ [研究者建议] AVBD 应采用相同原则，但不复制任何一个产品的具体枚举。
+
+一个资料完整性问题必须明确记录：当前可检索资料能够确认第二轮规范、第一轮研究计划以及第二轮规范明确引用的 AVBD-REQ-010 和 AVBD-REQ-030，但本次上下文没有成功取得“第一轮最终完成报告”中 AVBD-REQ-001 至 036 的全部正式原文。因此本报告保留原编号且绝不重写、猜测或覆盖它们；需求追溯矩阵中，010、030 可做精确追溯，其余旧编号只登记“原文待主控恢复”，并从 037 开始新增需求。这是 [UNKNOWN]，而不是重新研究第一轮。第二轮规范本身要求保持这一证据边界。
+
+统一状态模型与状态词典
+[状态模型候选] AVBD 状态模型 v1 应采用“正交维度 + 派生用户状态”，而不是一个万能枚举。 顶层业务事务最少保存以下事实：
+
+维度	推荐字段语义	典型值	为什么独立
+用户意图	用户要求系统做什么	INGEST / CANCEL_AVBD / DELETE_MEDIA / START_A	命令不能由执行状态反推
+生命周期	事务现在处于什么调度状态	CREATED / READY / RUNNING / WAITING_DEPENDENCY / WAITING_USER / CANCELLING / RECONCILING / TERMINAL	表达是否仍在活动
+当前阶段	当前做到哪一步	业务专属 stage	避免为每一步制造全局状态
+最终业务结果	用户目标达成多少	SUCCEEDED / PARTIALLY_SUCCEEDED / FAILED / CANCELLED	与“当前正在运行”分离
+事实可信度	AVBD 是否确认真实世界状态	CONFIRMED / UNKNOWN	处理超时、崩溃、响应丢失
+数据保留结果	什么被故意保留	NONE / SAFE_RETAINED / RETAINED_UNKNOWN	不把安全保护伪装成错误或成功
+错误分类	为什么没有继续	见统一错误体系	决定下一动作而非 UI 文案
+重试许可	是否可自动/手动重试	AUTO / MANUAL / NEVER / AFTER_RECONCILE	不等同错误类别
+取消许可	当前能否接受取消	YES / COOPERATIVE_ONLY / NO_PAST_PIVOT	取消是能力，不是所有步骤都可用
+下一责任主体	谁应采取下一步	AVBD / DEPENDENCY / USER / NONE	给用户真实下一步
+逐项结果	各外部/文件目标事实	PENDING / CONFIRMED / FAILED / RETAINED / UNKNOWN	删除和入库都需要细粒度证据
+审计证据	为什么能下这个结论	fact-id、时间、外部 operation-id、身份快照	支撑 AVBD-REQ-030
+
+这种分法与 UML 对层级状态、正交区域的建模能力相容，也符合 Emby/Jellyfin 把“当前执行状态”和“完成结果”分开的真实实践。
+
+候选词的正式归类如下：
+
+候选词	v1 归类	结论
+SUCCEEDED	最终业务结果	保留
+PARTIALLY_SUCCEEDED	最终业务结果	保留；必须列出未完成项
+SAFE_RETAINED	数据保留属性	不建议作为独立顶层终态
+FAILED_RETRYABLE	派生展示值	内部拆成 result=FAILED + retry=AUTO/MANUAL
+FAILED_FINAL	派生展示值	内部拆成 result=FAILED + retry=NEVER
+CANCELLED	最终业务结果	保留
+UNKNOWN	事实可信度	不是业务成功或失败
+RECONCILING	生命周期/执行阶段	表示正在核实未知事实
+WAITING_DEPENDENCY	生命周期	建议增加
+WAITING_USER	生命周期	建议增加
+PAUSED	调度策略，主要用于批次	不建议所有事务通用
+
+[研究者建议] SAFE_RETAINED 不应与 PARTIALLY_SUCCEEDED 互斥。 如果用户命令定义“共享资源本来就不在删除范围内”，安全保留可以与 SUCCEEDED 并存；但当前 AVBD 的历史语义强调“不得将安全保留包装成完整清理成功”，因此在“彻底清理影片全部关联数据”的命令下，应呈现 PARTIALLY_SUCCEEDED + SAFE_RETAINED，并明确“影片主体已删除，以下共享数据为保护其他影片而保留”。
+ [需要用户决策] 后续产品层必须最终确定“删除影片”和“彻底清理关联数据”是否是两个不同用户命令。
+
+UNKNOWN 的原则更严格：UNKNOWN 不是失败，也不是允许继续破坏性执行的通行证。 当最后一个外部请求可能成功也可能失败，例如 HTTP 超时但外部系统可能已实际处理时，应先进入 fact_certainty=UNKNOWN、lifecycle=RECONCILING，查询真实外部状态；只有查询证实“未执行”才能重发破坏性命令。Google、AWS 的幂等 API 指南都直接指出网络失败会造成“客户端不知道请求是否已执行”的典型歧义，因此需要 request/client token 去重，而不是盲目重复执行。
+
+统一生命周期转换矩阵：
+
+当前状态	允许转换	触发与条件	禁止/约束
+CREATED	READY / WAITING_USER / TERMINAL	命令持久化、校验输入	未持久化不得产生外部副作用
+READY	RUNNING / CANCELLING	调度或用户取消	不直接宣称成功
+RUNNING	WAITING_DEPENDENCY / WAITING_USER / CANCELLING / RECONCILING / TERMINAL	步骤结果或取消请求	外部调用成功≠TERMINAL
+WAITING_DEPENDENCY	READY / CANCELLING / TERMINAL	依赖恢复或超时策略	不高频自旋
+WAITING_USER	READY / CANCELLING / TERMINAL	用户给出业务决定	不自动替用户做不可逆选择
+CANCELLING	RECONCILING / TERMINAL	合作式取消到达安全边界	不能保证瞬时停止
+RECONCILING	READY / WAITING_DEPENDENCY / WAITING_USER / TERMINAL	事实核实完成	未确认身份不得破坏
+TERMINAL	无原地回流	新业务应创建新 operation/generation	已取消或已完成事务不得“普通重试”改写历史
+
+这里的“取消是合作式”不是 AVBD 特有规则；.NET 的官方 CancellationToken 模型明确把 cancellation 定义为请求停止，由执行方在合适时点响应，而不是强杀操作。
+
+八个核心业务状态机
+状态机 A：下载接入。
+用户目标是把迅雷已经产生的下载结果，可靠地建立为 AVBD 可追踪媒体资产。[用户决定] 迅雷完成状态只提供候选事实，不拥有 AVBD 资产生命周期。 [研究者建议] 下载接入完成至少要求：下载结果存在、被判定稳定、媒体源身份被建立、AVBD 接入记录持久化、暂存/入库引用建立且可重放；迅雷“完成”本身不是充分条件。 对“稳定”的具体 NTFS 判定算法保留至 Round 03/04，[需要后续技术研究]。
+
+迅雷报告/扫描发现候选
+
+文件尚未稳定
+
+任务或文件事实矛盾
+
+稳定窗口到期
+
+下载结果存在且稳定
+
+身份确认
+
+身份不确定
+
+接入事实持久化
+
+接入不可完成
+
+事实收敛
+
+WaitingDownload
+
+VerifyingResult
+
+WaitingStable
+
+Reconciling
+
+EstablishingIdentity
+
+CreatingIntake
+
+WaitingUser
+
+ReadyForIngest
+
+Failed
+
+
+
+显示代码
+转换	前置条件与外部调用	持久化事实	成功/失败与恢复
+候选→核验	迅雷完成通知或低频发现；只读迅雷状态	download-source ref	迅雷完成但文件缺失→RECONCILING
+核验→稳定等待	文件存在但仍可能变化	last-observed identity/size facts	不忙轮询；稍后重核
+稳定→身份建立	文件稳定证据满足	source identity snapshot	身份不确定→WAITING_USER，不破坏
+身份→接入	建立 AVBD asset/intake 唯一关联	intake-id、idempotency-key	重复发现同身份返回原事务
+接入→待入库	staging/intake 事实确认	ready-for-ingest	中断后从已确认事实续跑
+
+不可逆点： 本状态机原则上不应包含破坏性不可逆步骤。取消规则： 取消 AVBD 接入只停止后续接入，不修改迅雷和本地原文件。审计证据： 源引用、文件身份快照、稳定性证据、接入事务 ID。测试重点： 文件未稳定、迅雷记录存在但文件不存在、文件存在但迅雷记录缺失、重复扫描、身份变化、中途崩溃。
+
+状态机 B：媒体入库。
+Amane 是 SCRAPE/Metadata/ORGANIZE 的责任主体；AVBD 不复制其业务。WebSocket 只唤醒核验，REST/持久化状态确认事实。Plex 也把实时事件通道与可查询 Activities 分开，支持“通知不是事实源”的设计方向。
+
+获得外部 operation-id
+
+超时/响应未知
+
+事件或低频核验
+
+SCRAPE/Metadata确认
+
+ORGANIZE确认
+
+最终文件事实确认
+
+若需播放就绪核验
+
+Emby可见
+
+Emby离线
+
+外部任务已存在
+
+证实未创建
+
+Ready
+
+SubmittingAmane
+
+WatchingAmane
+
+Reconciling
+
+VerifyingScrape
+
+VerifyingOrganize
+
+VerifyingFinalFile
+
+LibraryReady
+
+VerifyingEmby
+
+PlaybackReady
+
+WaitingDependency
+
+
+
+显示代码
+关键转换表：
+
+阶段	真正事实	失败与重试
+Submit Amane	有唯一外部 operation/task 标识，或明确证实无需新建	超时先 RECONCILING；禁止重复创建
+SCRAPE/Metadata	Amane 查询确认目标阶段完成	WS 丢失无影响；REST 对账
+ORGANIZE	Amane 结果 + AVBD 确认目标映射	外部失败分类后有界重试
+Final file	预期最终文件身份/位置可确认	路径存在但身份不符→UNKNOWN
+Emby visibility	Emby 查询确认条目/媒体可访问	Emby离线→WAITING_DEPENDENCY
+
+[需要用户决策] “入库成功”是否必须包含 Emby 可见。 从 A/B 独立原则看，[研究者建议] 将“媒体库文件准备完成（LibraryReady）”作为 A 的入库业务终态，将“可播放（PlaybackReady）”作为下游就绪事实；否则 B/Emby 离线会把已经正确整理的 A 业务永远卡成失败，与“Emby 不应成为 A 强制启动条件”冲突。若 UI 仍使用“入库并可播放”这个用户命令，则可把 Emby 可见作为该命令的附加后置条件。
+
+状态机 C：取消 AVBD 任务。
+
+尚未产生需核实外部副作用
+
+外部步骤可能已提交
+
+外部事实已记录
+
+无法查询外部状态
+
+CancelRequested
+
+Cancelling
+
+Cancelled
+
+Reconciling
+
+CancelledWithFacts
+
+WaitingDependency
+
+
+
+显示代码
+硬规则： 取消 AVBD 后续工作；绝不调用迅雷 API，绝不暂停/删除迅雷任务，绝不修改迅雷历史，绝不删除本地文件。
+ 如果 Amane 尚未启动，AVBD 可在安全点停止；如果 Amane 调用正在竞争，必须先判断是否已经成功提交；如果 Amane 已启动，[研究者建议] AVBD 取消自己的“继续推进”责任，但保留被动状态观测并记录 Amane 之后产生的事实，避免形成“用户认为取消了、外部却继续产生资源而 AVBD 不知道”的失管状态。[需要用户决策] 是否另设一个含真实外部副作用的“停止 Amane 处理”业务命令；该命令不能偷渡进“取消 AVBD 任务”。
+
+已取消任务不应通过普通“重试”复活；重新接入应创建新的 operation/generation，并引用旧事务作为历史。取消请求一旦持久化，即使 Worker 崩溃，恢复后也应继续完成取消语义而不是恢复原业务推进。
+
+状态机 D：失败任务重试。
+
+上次效果未知
+
+已证实可重试
+
+需人工决定
+
+永久错误
+
+证实未执行/可继续
+
+证实其实已成功
+
+Failed
+
+Reconcile
+
+RetryReady
+
+WaitingUser
+
+FinalFailure
+
+Succeeded
+
+Running
+
+
+
+显示代码
+重试必须针对失败步骤或未完成后置条件，而不是默认重放整个事务。Microsoft 官方重试指南明确要求只对瞬态错误重试，并强调重复重试非幂等操作可能造成重复副作用；当前 Well-Architected 指南还明确要求有限重试与 retry budget，避免级联重试风暴。
+ [研究者建议] AVBD 采用“每步骤预算 + 每依赖总体预算 + 截止时间”而不是统一 N 次。 用户手动“重试”创建新的 attempt，但不创建新的业务意图；“重新入库”则属于新业务 operation。
+
+状态机 E：影片删除。
+
+用户确认删除范围
+
+身份/共享关系确认
+
+身份不确定
+
+某外部响应未知
+
+证实未执行且可继续
+
+证实已执行
+
+全部目标完成
+
+共享数据安全保留
+
+有明确残留
+
+高风险未知
+
+Preview
+
+VerifyIdentity
+
+Authorized
+
+WaitingUser
+
+Executing
+
+Reconciling
+
+VerifyingPostconditions
+
+Succeeded
+
+PartialSafeRetained
+
+PartialFailed
+
+
+
+显示代码
+本轮不固定具体 API 删除顺序，但建立必须满足的业务依赖：任何破坏性文件动作前必须确认目标身份和共享关系；已经确认共享的数据不得因为“清理率”被强删；任何外部删除 API 的 HTTP 成功都必须由后续事实核验确认。补偿事务资料同样提醒，不可逆步骤应放在关键验证之后，而且补偿并不总能恢复原状。
+
+删除目标对象按业务分成三层：主目标是用户要删除的影片资产与其专属媒体文件；关联目标包括 Emby 条目、Amane MediaFile 与专属辅助文件；条件清理目标包括可能共享的 Metadata、Resource、海报/NFO 等。迅雷永远不在删除事务参与者列表。
+
+结果必须区分：“完全完成”“主体已删但外部残留”“外部记录已删但本地文件安全保留”“共享数据安全保留”“身份不确定”“文件占用”“技术失败”。UNKNOWN 下禁止继续破坏性步骤。
+
+状态机 F：批量操作。
+
+子事务独立完成/失败
+
+用户暂停新派发
+
+批次取消
+
+恢复
+
+所有子项终结
+
+存在UNKNOWN/陈旧父状态
+
+子项事实收敛
+
+BatchCreated
+
+Dispatching
+
+RunningChildren
+
+Paused
+
+Cancelling
+
+Aggregating
+
+Reconciling
+
+Terminal
+
+
+
+显示代码
+父批次是子事务事实的投影，不是独立的业务真相。一个子事务失败不得阻止无依赖子项；UNKNOWN 也只隔离自身或存在真实依赖的子项。父状态不得复制“最后一个子任务状态”，而应由全部子项重新计算。批量取消表示停止派发尚未开始项并向可取消的活动子项发送 AVBD 取消请求，不等于回滚已成功子项。
+
+状态机 G：A/B 启动与停止。
+
+desired=RUNNING
+
+必需依赖和核心健康证据成立
+
+可选组件失败
+
+必需依赖不可用
+
+desired=STOPPED
+
+所有受管工作已停止
+
+退出证据不完整
+
+事实确认
+
+新generation要求运行
+
+Stopped
+
+Starting
+
+Running
+
+Degraded
+
+WaitingDependency
+
+Stopping
+
+Reconciling
+
+
+
+显示代码
+[研究者建议] A/B 均保存 desired_state 与 observed_state，并给每次启停一个单调 operation generation。 Kubernetes controller 的官方模型正是以 desired state 与 current state 分离，并由控制循环推动两者收敛；AVBD 不需要 Kubernetes，但这个状态原则适合解决“旧启动任务覆盖新停止状态”的竞争问题。
+
+A 启动成功只要求 A 的必需组件达到可用后置条件；Emby 不应把 A 变成失败。B 同理不得因 A 故障失效。停止成功也不能仅以“父 PID 不存在”为证据；必须确认本业务拥有的 Worker/子进程/后台操作不再运行或不再能够产生后续副作用。具体 Windows 进程树与 WSL/Docker 技术实现留 Round 04。
+
+状态机 H：异常恢复与状态对账。
+
+最后事实明确且步骤幂等
+
+副作用可能已发生
+
+依赖离线
+
+身份/业务语义不确定
+
+证实未完成
+
+证实已完成
+
+无法安全判定
+
+LoadDurableFacts
+
+Classify
+
+ResumeSafeStep
+
+ReconcileExternal
+
+WaitingDependency
+
+WaitingUser
+
+Advance
+
+Converged
+
+
+
+显示代码
+恢复原则是**“从最后一个已确认事实决定下一动作”而非“从最后一个函数重新运行”**。Temporal 的 Durable Execution 文档用事件历史重建 workflow，并避免重新执行已确认完成步骤，这个思想适合 AVBD；但 AVBD 的单机规模并不因此需要引入 Temporal。
+ DB 已写入但通知失败的场景可借鉴 Transactional Outbox：把“待发通知/待处理动作”与业务事实放在同一本地事务中，再异步投递；AWS 与 Microsoft 都指出该模式主要解决 dual-write 丢消息，并要求消费者幂等。
+
+业务后置条件、统一错误分类与幂等/重试/取消契约
+八项业务后置条件 v1：
+
+业务	完成必须证明什么	事实来源与核验时点	UNKNOWN / 自动重试
+下载接入	稳定下载结果已对应唯一 AVBD intake/asset，身份事实已持久化	迅雷只读状态 + NTFS 身份事实 + AVBD 持久化；接入结束前	身份或稳定性不明→UNKNOWN；仅只读核验可自动重试
+媒体入库	Amane 所需阶段完成，最终媒体资产事实确认；若命令含“可播放”，再确认 Emby	Amane REST + 最终文件事实 + 可选 Emby 查询	WS 丢失不构成失败；外部任务提交超时先对账
+AVBD 任务取消	AVBD 不会再主动推进该 operation，取消意图持久化；迅雷未被修改	AVBD 事务日志 + 调度状态	正在外部调用→RECONCILING
+失败重试	目标失败步骤的新 attempt 达到后置条件，已完成步骤未重复产生副作用	步骤事实 + idempotency 记录	上次效果未知时不直接重试
+影片删除	用户确认范围内各目标均得到“删除/安全保留/明确失败”事实，且无虚假成功	AVBD + NTFS + Amane + Emby 查询	任何破坏性目标身份未知→停止并对账
+批量操作	全部子事务均有可解释状态，父状态由子项实时聚合	子事务持久化记录	任一 UNKNOWN→父进入 RECONCILING，而非静态失败
+A/B 启停	desired 与 observed 收敛；必需组件满足后置条件；停止时无受管残余工作	组件健康、进程/Worker事实	观测不全→RECONCILING
+异常恢复	所有恢复对象从 UNKNOWN/陈旧状态收敛到可继续、等待或终态	本地事实 + 外部查询	有界对账后仍不确定→WAITING_USER
+
+这直接贯彻第二轮引用的 AVBD-REQ-010——业务成功不能等同 HTTP 200、PID 存在或任务记录存在——以及 AVBD-REQ-030——终态必须可追溯到明确成功条件和证据。
+
+统一错误分类 v1：
+
+错误类别	示例	默认策略	终态倾向
+TRANSIENT_TECHNICAL	短暂网络错误、临时锁	有界退避重试	仍失败→FAILED
+DEPENDENCY_UNAVAILABLE	Emby/Amane 暂时离线	WAITING_DEPENDENCY，低频探测	非失败终态
+PERMANENT_TECHNICAL	不支持的 API、损坏配置	不自动重试	FAILED
+PRECONDITION_FAILED	文件尚未稳定、目标不存在	等条件变化或重新规划	WAITING/FAILED
+IDENTITY_UNCERTAIN	File ID/目标映射无法确认	禁止破坏，人工或对账	WAITING_USER
+SAFE_SHARED_BLOCK	Metadata/Resource 被共享	记录 SAFE_RETAINED	PARTIAL 或成功+保留，取决于命令合同
+USER_CANCELLED	用户取消 AVBD operation	合作式收敛	CANCELLED
+PARTIAL_EFFECT	部分副作用已完成	继续未完成或业务补偿	PARTIAL
+OUTCOME_UNKNOWN	请求可能已执行但响应丢失	RECONCILING，绝不盲重发	UNKNOWN
+MANUAL_INTERVENTION	自动路径无法保证安全	明确告诉用户原因与影响	WAITING_USER
+
+重试策略不能按 HTTP 状态码机械决定。Microsoft 明确建议识别瞬态、长期和终局错误，并限制次数、采用指数退避与 jitter；最新指南还建议对依赖设置整体 retry budget，避免大量并发任务各自重试造成“重试风暴”。
+
+统一幂等契约 v1： 每个用户命令获得稳定 operation_id；语义相同的重复提交使用相同或可去重的 idempotency_key；每个外部副作用保存 attempt_id、目标、输入摘要、开始时间、外部 operation-id、最终核验事实。Google AIP-155 明确把 request ID 的核心用途定义为去重和安全重试；AWS EC2 client token 也用相同参数的 token 保证重复请求不重复产生效果。
+
+Exactly-once effect 不应被误写成 exactly-once execution。 默认 at-least-once 系统允许重复投递，Google Pub/Sub 官方文档明确说明默认语义会重复消息；AWS Outbox 也要求消费者幂等。AVBD 更现实的目标是：允许内部步骤因为崩溃或超时至少执行一次，但通过幂等键、事实核验和唯一约束让用户可见副作用表现为“一次”。
+
+不可逆点原则： 在不可逆步骤之前完成所有可能的身份、共享、授权、目标范围核验；不可逆动作之后优先“向前完成”而不是幻想数据库 rollback；补偿只在业务上确实存在安全逆动作时使用。Saga 文档把不可补偿的 pivot 视作 point of no return，并要求 pivot 后的步骤可重试、幂等。
+
+批次聚合模型与异常恢复模型
+父批次永远不是独立真相源。 [研究者建议] 批次记录只持有用户意图、派发策略、取消/暂停意图和子事务引用；最终结果由子项实时或可重放地投影计算。历史上“所有子项完成但父批次仍显示 PARTIAL_FAILURE”就是典型的派生状态陈旧问题。
+
+建议聚合算法如下：
+
+子事务集合事实	父批次生命周期	父最终结果	用户展示
+全部未开始	CREATED/READY	—	待开始
+任一 RUNNING	RUNNING	—	正在处理 x/y
+无运行但有 WAITING_DEPENDENCY	WAITING_DEPENDENCY	—	等待依赖
+有 UNKNOWN	RECONCILING	—	正在核对状态
+全部 SUCCEEDED	TERMINAL	SUCCEEDED	全部完成
+成功 + SAFE_RETAINED，且保留不满足“完整清理”合同	TERMINAL	PARTIALLY_SUCCEEDED	已完成，部分共享数据保留
+至少一项成功 + 至少一项失败/取消	TERMINAL	PARTIALLY_SUCCEEDED	部分完成
+全失败，无成功	TERMINAL	FAILED	全部失败
+全取消	TERMINAL	CANCELLED	已取消
+失败+取消，无成功	TERMINAL	FAILED	未完成；显示失败/取消数量
+子项均终态但父缓存不是上述结果	RECONCILING→TERMINAL	重算结果	自动修正父状态
+
+进度默认按子项数量计算，不建议按“最后一个子项状态”或把 UNKNOWN 当成失败。 如果未来需要耗时加权，只能作为 UI 进度预测，不得影响真实结果聚合。
+
+批次取消只影响“尚未派发”与“当前允许合作取消”的子事务；已经完成的子事务保持历史成功，不做补偿；不可取消的正在运行步骤继续到安全边界。批次重试默认只产生失败/未完成子项的新 attempt，不重新执行成功子项。
+
+异常恢复的统一算法：
+
+从持久化记录加载所有非终态、事实 UNKNOWN、父状态可能陈旧的对象。
+按业务 operation 建立“最后一个已确认事实”，而非恢复调用栈。
+对纯本地、无副作用且幂等的步骤可直接继续。
+对任何“请求已发送但结果未知”的外部动作先做事实查询。
+如果外部状态证明成功，直接推进，不重发。
+如果证明未执行，才允许按预算重试。
+如果依赖离线，进入 WAITING_DEPENDENCY。
+如果对象身份、共享关系或删除范围无法安全确认，进入 WAITING_USER。
+父批次由子项重算。
+稳态后只做低频对账，不进行持续全量扫描。
+这与 Durable Execution“保存进度、恢复而非从头执行”的思想相符，也符合 Transactional Outbox 解决 DB 写成功但通知发送失败的双写问题。
+ [研究者建议] AVBD 只借鉴这些语义，不引入通用工作流平台或消息代理作为第二轮结论。
+
+AVBD 用户操作词典 v1
+成熟产品资料说明“能否取消”本身应是 operation capability：Plex Activity 明确包含 cancellable，Emby 的任务系统同时暴露“Cancelling”和最终 Cancelled/Aborted。
+ AVBD 的 UI 因此不应对所有任务机械展示同一按钮。
+
+内部动作/状态	用户可见名称	用户实际理解	外部/文件副作用	使用范围	禁止混用
+CANCEL_AVBD	取消任务	AVBD 不再继续这个任务	不修改迅雷；不自动删文件	入库/接入任务	“删除”“停止迅雷”
+RETRY_FAILED_STEP	重试失败步骤	再尝试刚才失败的步骤	可能再次调用对应外部组件	单任务	“重新开始”
+CONTINUE_PENDING	继续未完成步骤	已完成内容不动，只做剩余项	只处理未完成项	部分完成事务	“重试全部”
+RESTART_WORKFLOW	重新创建任务	作为新的业务任务从目标起点开始	新 operation	已取消/最终失败	“恢复旧任务”
+DELETE_MEDIA	删除影片	删除确认范围内影片资产	修改文件/Amane/Emby；不碰迅雷	影片管理	“取消任务”
+RETRY_DELETE	重试未完成的删除	只处理仍未删除的目标	可能继续删除	删除事务	“重新删除全部”
+PAUSE_BATCH	暂停处理新项目	不再派发新子项；当前项可能继续	无回滚	批量	“取消批次”
+RESUME_BATCH	继续批次	恢复派发未处理项	正常业务副作用	批量	“恢复事务”
+CANCEL_BATCH	取消未完成项目	未开始项取消；活动项合作停止	已成功项保持	批量	“撤销已完成”
+SAFE_RETAINED	已保留共享数据	为保护其他影片，某些数据未删	无进一步删除	删除结果	“完全删除成功”
+PARTIALLY_SUCCEEDED	部分完成	部分目标完成，仍有清单	依事务而定	全局结果	“完成”
+WAITING_DEPENDENCY	等待外部组件恢复	现在不需要用户操作	无新增副作用	全局	“失败”
+WAITING_USER	需要你的决定	自动处理无法保证安全	暂停危险动作	高风险事务	“未知错误”
+UNKNOWN	正在核对实际状态	系统不能确认上一步是否生效	禁止重复破坏动作	全局	“失败”
+FAILED_FINAL	无法自动完成	重试不会自行解决	无自动动作	全局	“再试一次”
+
+“继续恢复所选事务”这种内部术语应淘汰，因为它没有告诉用户到底会重做什么、是否会修改文件。重试表示“同一个业务意图下重新尝试失败步骤”；继续表示“保留已完成事实，推进未完成步骤”；重新创建任务表示新业务 operation；三者必须永久区分。
+
+需求追溯矩阵、端到端测试矩阵与产品风险
+需求追溯矩阵 v1。 第二轮规范明确给出的旧需求可精确追溯如下：AVBD-REQ-010 对应全部八个状态机的业务后置条件与核验证据；AVBD-REQ-030 对应全部终态的 evidence chain。
+ AVBD-REQ-001—009、011—029、031—036 的正式文字当前未在可检索第一轮最终报告中取得，因此本报告保持编号、标记 [UNKNOWN]，不使用第一轮计划中的“示例需求”替换正式基线。
+
+原需求	本轮追溯
+REQ-001～009	[UNKNOWN] 原文待第一轮最终报告恢复；编号保留
+REQ-010	八个状态机→全部 TERMINAL 判定→业务后置条件→E2E-01～24
+REQ-011～029	[UNKNOWN] 原文待恢复；本轮不得自行重写
+REQ-030	八个状态机→审计证据/事实链→全部终态测试
+REQ-031～036	[UNKNOWN] 原文待恢复；编号保留
+
+新增需求从 037 起：
+
+新需求	内容	业务/测试
+AVBD-REQ-037	所有长业务必须分离 lifecycle、stage、result、certainty、retention	全部 / E2E-24
+REQ-038	UNKNOWN 下不得执行破坏性动作	删除/恢复 / E2E-13,14,21
+REQ-039	WebSocket 只触发核验，不作为最终事实唯一来源	入库/恢复 / E2E-04,05
+REQ-040	每个外部副作用必须具备可对账的 idempotency/operation 关联	入库/重试/删除 / E2E-08,09
+REQ-041	已完成步骤不得因普通重试被无条件重复执行	重试/恢复 / E2E-08
+REQ-042	取消 AVBD 任务不得修改迅雷或本地下载文件	取消 / E2E-06
+REQ-043	Amane 已提交任务与 AVBD 取消竞争时必须核实实际外部事实	取消 / E2E-07
+REQ-044	父批次结果必须由子事务事实可重复计算	批量 / E2E-17,18
+REQ-045	子项 UNKNOWN/FAIL 不得阻塞无依赖子项	批量 / E2E-17
+REQ-046	删除前必须确认目标身份及共享关系	删除 / E2E-11～15
+REQ-047	安全保留必须在结果中单独展示	删除 / E2E-11,12
+REQ-048	A/B 必须保存 desired/observed 状态并隔离可选依赖故障	生命周期 / E2E-19～21
+REQ-049	每次启停操作必须防止旧操作覆盖新意图	生命周期 / E2E-20,21
+REQ-050	恢复必须基于最后已确认事实，不得无条件从头执行	恢复 / E2E-22
+REQ-051	自动重试必须有步骤预算、依赖预算与截止条件	全部 / E2E-23
+REQ-052	用户可见操作名称必须描述真实副作用，取消/删除/重试/继续不可混用	全部 UI / E2E-06,16
+
+端到端测试矩阵：
+
+ID	场景	预期业务状态
+E2E-01	正常下载接入	SUCCEEDED，intake/identity 证据齐全
+E2E-02	下载报告完成但文件不稳定	WAITING_DEPENDENCY/READY，不提前入库
+E2E-03	重复发现同一下载结果	返回同一业务资产或幂等完成，无重复副作用
+E2E-04	Amane WebSocket 事件丢失	REST/低频对账最终收敛 SUCCEEDED
+E2E-05	Amane 事件重复/乱序	不重复创建任务，终态不倒退
+E2E-06	取消 AVBD 任务	CANCELLED；迅雷和文件保持不变
+E2E-07	取消与 Amane 启动竞争	RECONCILING→CANCELLED，外部事实被记录
+E2E-08	可重试步骤失败后重试	只重试失败步骤，已完成步骤无重复效果
+E2E-09	外部 API 成功但响应丢失	UNKNOWN→RECONCILING→证实成功，不重复调用
+E2E-10	删除完整成功	SUCCEEDED，全部目标后置条件确认
+E2E-11	Metadata 共享	PARTIAL+SAFE_RETAINED 或合同允许的成功+保留；绝不误删
+E2E-12	Resource 共享	同上
+E2E-13	辅助文件身份变化	WAITING_USER/安全保留，不误删
+E2E-14	主视频身份变化	WAITING_USER，禁止破坏
+E2E-15	文件占用	有界重试后 WAITING/FAILED_RETRYABLE，不虚假成功
+E2E-16	删除部分成功	PARTIALLY_SUCCEEDED，逐项残留清楚
+E2E-17	批次混合成功/失败/UNKNOWN	无依赖子项继续；父 RECONCILING 或 PARTIAL
+E2E-18	子项全部完成但父状态陈旧	自动重算为真实终态
+E2E-19	A、B 独立启动	任一成功不要求另一方运行
+E2E-20	A/B 重复启停	幂等；generation 较新的意图获胜
+E2E-21	停止过程中再次启动	不被旧 stop 回调覆盖；最终 observed=RUNNING
+E2E-22	服务崩溃后恢复	从最后确认事实继续，不从头重复副作用
+E2E-23	外部组件长期离线	WAITING_DEPENDENCY；有界探测，无无限重试
+E2E-24	任一 HTTP 200 但后置条件不成立	不允许展示 SUCCEEDED
+
+模型测试方面，NIST 明确研究了从有限状态机的状态、guard 和 transition 推导测试，以及使用 model checker 生成覆盖测试；IEEE 研究则指出大模型需要分解以控制状态爆炸。
+ [研究者建议] 后续测试不要枚举“所有维度笛卡尔积”，而按八个业务状态机分别做 transition coverage、非法转换、恢复路径、重复事件和关键后置条件覆盖。
+
+P0–P3 风险清单：
+
+等级	风险	证据/原因	建议
+P0	HTTP/API 成功被当作业务成功	已有历史虚假 COMPLETED；分布式调用天然有响应歧义	所有终态强制后置条件证据
+P0	UNKNOWN 时继续删除	File ID/共享关系不确定可能误删	UNKNOWN 下禁止破坏
+P0	取消 AVBD 意外操作迅雷	已发生产品语义错位	将取消命令合同固定为 AVBD-only
+P0	重试重复创建/重复删除	at-least-once 与超时歧义	idempotency + reconcile-first
+P1	父批次长期与子项不一致	历史已有陈旧父状态	父状态改为纯派生投影
+P1	重启后从头执行长事务	会重复副作用	基于最后确认事实恢复
+P1	A/B 强耦合	可选组件故障可拖垮核心业务	desired/observed + 必需/可选依赖
+P1	无限自动重试	会形成资源浪费和依赖压力	有界退避+retry budget
+P2	安全保留被显示为“失败”或“完成”	用户无法判断真正残留	独立 retention 维度
+P2	用户操作术语混乱	历史“继续恢复所选事务”难理解	统一操作词典
+P2	WebSocket 事件被当作唯一事实	断线、乱序、重复均可能发生	通知+REST+持久化+低频对账
+P3	为状态完整制造大量枚举	组合爆炸、维护困难	正交维度+业务 stage
+P3	为可靠性直接引入通用工作流平台	单机产品复杂度可能大于收益	先实现本地持久化协调语义
+
+AVBD 状态模型 v1 建议、第三轮研究建议与参考结论
+AVBD 状态模型 v1 的核心建议可以压缩为一个原则：记录事实，不记录幻想。 用户命令是 Intent；业务事务有 Lifecycle；业务内部有 Stage；最终有 Outcome；每个目标有 StepResult；事实可信度有 Certainty；共享或不安全数据有 Retention；错误和重试许可独立；外部组件健康是环境事实；UI 状态从这些事实派生。这样 AVBD 不需要几十个全局组合状态，也能精确表达“主视频已删、Emby 已清、Metadata 因共享保留、Resource 未动、当前无需自动动作”这一类真实结果。
+
+八个业务的不可变行为基线建议如下： 下载接入不把迅雷任务等同媒体资产；媒体入库不把 Amane task 创建或 HTTP 200 当作完成；取消只取消 AVBD 自身推进；重试先核实未知副作用；删除先核验身份和共享关系，迅雷完全旁路；批次父状态由子事务事实聚合；A/B 使用 desired/observed 并彼此隔离；恢复从最后确认事实继续，而不是从头跑一遍。以上既符合本轮产品约束，也与 Saga、补偿事务、持久执行、幂等 API、at-least-once 消息和成熟媒体软件的实际状态分层经验一致。
+
+第三轮不应机械地只研究“数据库表”。 [研究者建议] Round 03 应优先回答五组已经被本轮状态机证明会影响业务正确性的事实模型：第一，AVBD “媒体资产、原始下载文件、暂存引用、最终文件、辅助文件”的身份关系；第二，NTFS File ID、硬链接、重命名和替换后，什么证据仍能证明“这是同一个文件”；第三，Amane MediaFile、Metadata、Resource 的所有权、共享引用和可删除条件；第四，Emby item 与实际媒体文件之间的关联事实及“媒体库条目消失/仍存在”的核验语义；第五，外部 operation-id、AVBD operation-id、batch-id、asset-id 和文件身份之间的持久化关联。Round 03 应围绕这些业务事实设计数据模型，而不是先讨论表结构。
+
+需要提前补充的 Amane 技术研究仅限接口语义：是否能查询 SCRAPE/Metadata/ORGANIZE 的稳定 operation identity；是否能区分“创建请求未执行、已接收、正在运行、已完成”；是否提供安全取消能力；MediaFile、Metadata、Resource 的引用关系如何从官方 API/真实数据模型核实。具体 API 改造不属于本轮结论。[需要后续技术研究]
+
+需要 NTFS 研究支持的问题包括：下载稳定性的最低可靠证据；File ID 在移动、硬链接、文件替换等场景的生命周期；如何证明辅助文件仍属于目标媒体；删除前如何枚举共享硬链接和确认目标身份。这些问题直接决定状态机 A/E/H 中 IDENTITY_UNCERTAIN 能否自动收敛。[需要后续技术研究]
+
+留给 Round 04 的问题包括：Windows Worker/子进程“真正停止”的观测方法、WSL/Docker desired/observed 实现、操作 generation 与并发启动/停止的落地、进程监督、锁和资源释放。它们不应反向改变本轮的业务语义。
+
+仍需用户最终业务决策的事项只有少数几个，而不是实现细节： 第一，“入库完成”是否要求 Emby 已可见，还是分成“媒体准备完成”和“可播放”两个里程碑；第二，“删除影片”与“彻底清理全部关联数据”是否为两个不同命令；第三，Amane 已经开始后，是否需要额外暴露“停止 Amane 处理”这一具有独立副作用的命令。其余诸如幂等、UNKNOWN 安全停止、父批次重算、取消不碰迅雷等都可以作为本轮设计基线，不需要再次混入用户选择。
+
+本轮主要参考的一手/官方资料包括：OMG UML 2.5.1 与 PSSM 1.0；Microsoft Azure Architecture Center 的 Saga、Compensating Transaction、Retry、Asynchronous Request-Reply；AWS Prescriptive Guidance 的 Saga 与 Transactional Outbox；Google AIP-151、AIP-155 与 Pub/Sub delivery semantics；Temporal Durable Execution 官方文档；Microsoft .NET cooperative cancellation；Kubernetes controller desired/current state；NIST 状态机与 model-based testing 研究；Sonarr 公共源码的 QueueResource；Radarr 官方 API；Emby 官方 Task API；Jellyfin 公共源码；Plex Media Server 官方 Activity/Event API。

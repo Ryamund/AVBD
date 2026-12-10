@@ -1,0 +1,43 @@
+AVBD 第七轮综合研究交付报告
+执行结论
+第七轮已按《AVBD 产品级深度调研计划——第七轮：综合目标架构、现状差距与分阶段整改路线》的研究边界完成综合设计基线、需求恢复登记、目标架构、证据缺口、Gap Matrix、系统性根因、风险、工作包 DAG、分阶段整改路线、工程治理、用户决策与质量验收基线。任务书明确要求：缺少当前权威源码、部署和运行证据时，现状差距审查必须保持 INCOMPLETE，不能用历史报告或旧候选包制造确定性；本交付严格遵守这一要求。
+
+最终状态分成两个不同结论：
+
+设计基线：AVBD-INTEGRATED-BASELINE-READY。 这里仅表示六轮研究方向已经被整合为一套可继续审阅和落地的产品/架构基线，并不表示当前 AVBD 软件已经达到目标质量。
+
+当前工程评估：INCOMPLETE_CURRENT_STATE_ASSESSMENT。 当前没有得到可验证的 PROJECT_INDEX.md、AGENTS.md、STATE.md、正式实施规范、当前权威源码快照、构建与 QualityGate 入口、Release Manifest、部署后的 Build ID/Schema/实际进程版本以及外部组件当前接口证据，因此大量 Gap 被保留为 UNKNOWN，而不是错误地判为 PASS 或 FAIL。
+
+六轮资料完整性与需求基线
+本轮能够验证并读取当前会话中 R01–R06 的研究计划文本，但没有验证到用户所要求的六份最终研究报告完整正文。尤其当前可访问的 R06 文件正文明确属于“第六轮：测试体系、质量审计与正式发布工程”的研究计划，而不是可据名称直接认定的最终研究报告。
+ R05、R04、R03、R02、R01 当前同样以研究计划内容为可验证材料。
+ 
+ 
+ 
+ 
+
+因此，AVBD-REQ-001～094 没有按编号反推或补写。只有在可访问材料中明确出现过的少数文本被登记为 HISTORICAL / TEXT_RECOVERED_STATUS_UNVERIFIED；REQ-053～076 没有恢复到逐条正式原文，REQ-077～094 继续保持研究者候选身份。用户本轮重新明确的不可改变约束另以 R7-UC-001～011 建立补充追溯 ID，避免篡改历史 Requirement 编号体系。
+
+综合目标架构与研究依据
+统一目标架构采用“模块化本地协调核心 + 持久化业务事实 + 外部适配器 + 必要事件通知 + 低频 Reconciliation”，并将 ControlCenter、AVBD Runtime、Operation/Attempt、Worker、Lifecycle Manager、Health Monitor、Reconciliation、NTFS/Amane/Emby/AVdb/迅雷适配器统一进同一责任模型。数据层明确区分 Asset、FileObject、FilePath、Sidecar、ExternalReference、Operation、Attempt、Batch、Event、Generation 与 Identity Snapshot。
+
+这一数据安全方向与 Windows 官方文件身份语义一致：Microsoft 的 FILE_ID_INFO 将卷序列号和文件 ID 组合用于同一计算机上的文件身份判断；NTFS 硬链接允许多个路径指向同一个文件对象，因此“路径相同/不同”不能直接替代文件对象身份判断。
+ Runtime 设计也没有把 .NET Process.Kill(entireProcessTree) 当作“所有后代已经退出”的充分证据，因为 Microsoft 明确指出 WaitForExit/HasExited 可能只反映目标进程退出，而不代表全部后代已经结束；Windows Job Objects 则提供了以进程组为单位管理和监控受管进程树的原生机制，但本轮仅把它保留为可选实现候选，而不是在没有当前工程证据时强制引入。
+
+需求—验证—发布追溯采用双向链路。NASA Systems Engineering Handbook 明确要求验证矩阵中的需求具有唯一标识、来源并支持双向追溯，这支持本轮把 Requirement、状态/不变量、测试 Oracle、构建和用户验收连接起来的治理方向。
+ 外部质量基线还核对了当前官方版本信息，包括 ISO/IEC 25010:2023、ISO/IEC/IEEE 15288:2023、ISO/IEC/IEEE 29148:2018，以及已经发布的 ISO/IEC/IEEE 12207:2026；本轮仅依据官方公开范围使用这些标准，没有声称读取无法公开获取的完整付费正文。
+
+风险、差距与整改路线
+当前最重要的结论不是“发现了一批当前缺陷”，而是把历史风险与当前事实严格分离。破坏性操作在身份 UNKNOWN 时仍执行、取消/删除触发迅雷副作用、PARTIAL/UNKNOWN 被错误显示为完整成功、旧 Generation 覆盖新意图、核心按钮不可达等，都被记录为历史风险/待核验，而不是当前已确认缺陷。当前真正能够确认的是：工程证据链不足，无法对这些风险作产品级现状判定。
+
+整改路线没有机械沿用 WP01–WP12，而是压缩为六个依赖清晰的工作包：WP00 权威证据恢复，WP10 数据安全与外部副作用边界，WP20 核心业务状态闭环，WP30 Runtime 生命周期与故障隔离，WP40 UI 状态/命令/Windows 可用性，WP50 QualityGate、发布身份与回滚。WP00 是正式整改的前置门；在它完成以前，本研究不建议直接进入代码修改。
+
+未决用户决策
+仍需主控后续审阅的产品级决策包括：影片删除与彻底清理关联数据是否拆成两个命令；Amane 共享 Metadata/Resource 的最终产品语义；主窗口关闭是否影响 A/B desired state；P2 缺陷是否允许带限制正式发布；正式发布最低用户验收范围；诊断通知默认级别；各业务的自动重试边界。已经明确的迅雷、Amane、Emby、A/B 独立性、UNKNOWN 安全边界和发布回滚约束没有重新开放。
+
+交付包
+完整 ZIP 中包含任务书指定的 24 项正式成果，外加统一 README.md 索引和每项成果的 SHA-256。研究期间没有修改 AVBD 源码、数据库、配置、服务、迅雷、Amane、Emby、AVdb 或 QualityGate，也没有执行部署或正式删除。
+
+AVBD-R07-Integrated-Product-Baseline-2026-12-07.zip
+
+准确保存路径：/mnt/data/AVBD-R07-Integrated-Product-Baseline-2026-12-07.zip
