@@ -11,3 +11,5 @@ Windows 本地影视资产生命周期协调工作台。它是个人使用的软
 - [执行规则](AGENTS.md)：授权、桌面控制权、安全、测试与交付要求。
 
 暂停点是项目梳理与外部技术咨询。不得据此自行恢复 WP10-04、部署、改动正式数据或运行历史测试脚本。
+
+> **可选知识导航**：[INDEX.md（nav 分支）](https://github.com/Ryamund/AVBD/blob/nav/INDEX.md) 由 GitHub Actions 自动维护，包含 Markdown 的路径、标题和大小。已知路径直接读取 main 或指定正式 Commit；需要发现未知文件时才按需读取 INDEX（ref=`nav`，path=`INDEX.md`），原有检索及专业导航均保留。INDEX 只用于定位，不是正式证据或授权；大型档案优先原有定位表和分段读取，CSV/JSON 等继续走目录或文件树。实际读取失败 `READ_FAILED`、已知来源 SHA 不一致 `STALE_OR_PENDING`、实际路径失效 `PATH_MISMATCH` 时，在当前对话简报实际异常和回退结果，继续原有检索，不中断任务、不自行维修；正常未命中不是故障。无需为每次检索额外查状态。生成器版本、来源 SHA 见 INDEX 文件头；运行日志见 [INDEX 工作流](https://github.com/Ryamund/AVBD/actions/workflows/build-index.yml)。各岗位无需维护 INDEX 或改变 Commit 方式。

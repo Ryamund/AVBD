@@ -1,0 +1,25 @@
+name: INDEX navigation
+# All main commits are considered; publication is only to the independent nav ref.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: knowledge-navigation-main
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Ryamund/AVBD' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Generate and publish navigation only
+        run: python3 .github/scripts/build_index.py --source main --target nav
