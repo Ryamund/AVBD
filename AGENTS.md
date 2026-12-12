@@ -1,3 +1,5 @@
+开工前必读本仓库根目录 docs/00_通用设计原则.md,与其他文件冲突时以它为准。
+
 # AVBD 1.0.19 封存维护工程规范入口
 
 原始冻结维护基线为 **1.0.19 / ebc9eea3b6434357ba3c05f69327af89**，见 [BASELINE.md](BASELINE.md)，不等同于当前运行版本。2026-12-12 据最新 SoL 部署回执正式运行 1.0.30；P2 已结项，P4-R1 已进入真实用户验收（历史 1.0.26 产品 FAIL、1.0.29 部署失败及回退仍保留）。当前执行任务书第 11 节 A6，部署回执见第 12 节，P3/P5 暂缓。最新事实及暂停点见 [knowledge/README.md](knowledge/README.md) 与 [阶段记录](knowledge/phase-records/2026-12-12-P2-Closure-P4-R1.md)。当前唯一在途验收任务：[P4-R1 统一影片管理](knowledge/phase-records/2026-12-12-P4-R1-Implementation.md)；禁止超出本任务范围。原 WP10-04 及后续历史工作包仍暂停；下文 1.0.18 来源说明保留历史身份。
