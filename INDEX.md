@@ -1,7 +1,7 @@
 # 轻量辅助导航：路径、标题、原文件字节数
 
 <!-- generated-navigation: AVBD; do not edit -->
-仓库：`Ryamund/AVBD`；生成器：`1.0.0`；来源分支：`main`；来源 Commit：`a6f1d9be07c6e8ae17f038184b7ac4c86fe36dc6`；覆盖 37 份 Markdown。
+仓库：`Ryamund/AVBD`；生成器：`1.0.0`；来源分支：`main`；来源 Commit：`b1109bf28159b2f0eb7f91c9117f033f894445ab`；覆盖 37 份 Markdown。
 
 仅供定位，不是正式证据或现行授权；条目标题为原文数据。已知路径直接读取；未知路径按需查本目录，再读取正式知识原文。原文在 main（隔离试验读取标明的源分支），不要把导航分支当作原文分支。需要固定证据时使用对应来源 Commit；涉及最新事实时以 main 实际版本为准。大档优先已有定位表与分段读取；CSV/JSON 等非 Markdown 继续走原生目录或文件树。
 
@@ -9,10 +9,10 @@
 
 ## (root)
 
-- `AGENTS.md` — AVBD 1.0.19 封存维护工程规范入口 · 2,497 B
+- `AGENTS.md` — AVBD 1.0.19 封存维护工程规范入口 · 2,529 B
 - `BASELINE.md` — AVBD 真实部署工程基线 1.0.19 · 5,151 B
 - `PROJECT_INDEX.md` — 当前封存基线：AVBD 1.0.19 · 2,825 B
-- `README.md` — AVBD · 2,473 B
+- `README.md` — AVBD · 2,512 B
 
 ## baseline
 
@@ -34,14 +34,14 @@
 ## knowledge
 
 - `knowledge/01-统一产品与系统基线.md` — 01 · 统一产品与系统基线 · 19,419 B
-- `knowledge/02-当前工程事实与验收状态.md` — 02 · 当前工程事实与验收状态 · 18,876 B
+- `knowledge/02-当前工程事实与验收状态.md` — 02 · 当前工程事实与验收状态 · 19,031 B
 - `knowledge/03-工程治理与关键决策.md` — 03 · 工程治理与关键决策 · 11,852 B
 - `knowledge/04-项目历史与主控认知.md` — 04 · 项目历史与主控认知 · 20,145 B
 - `knowledge/05-Claude咨询导读.md` — Claude / CC 外部独立项目咨询导读 · 3,844 B
-- `knowledge/README.md` — AVBD 统一项目知识库 · 2026-12-10 基线 · 6,170 B
+- `knowledge/README.md` — AVBD 统一项目知识库 · 2026-12-10 基线 · 6,250 B
 - `knowledge/evidence/Source-Trace.md` — 知识基线来源与证据等级 · 2,131 B
 - `knowledge/phase-records/2026-12-12-P2-Closure-P4-R1.md` — AVBD 阶段复盘与后续规划：P2 结项、P4 产品重整 · 17,738 B
-- `knowledge/phase-records/2026-12-12-P4-R1-Implementation.md` — AVBD P4-R1：统一影片管理 · 实施任务书 · 33,496 B
+- `knowledge/phase-records/2026-12-12-P4-R1-Implementation.md` — AVBD P4-R1：统一影片管理 · 实施任务书 · 40,376 B
 - `knowledge/product-baseline/V1.0/01-AVBD产品定义与整体架构决策基线-V1.0.md` — AVBD 产品定义与整体架构决策基线 V1.0 · 20,236 B
 - `knowledge/product-baseline/V1.0/02-六项已批准产品决策.md` — 六项已批准产品决策 · 1,563 B
 - `knowledge/product-baseline/V1.0/03-阶段推进与验收矩阵.md` — AVBD 阶段推进与验收矩阵 · 3,546 B
