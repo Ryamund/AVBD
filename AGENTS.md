@@ -1,6 +1,6 @@
 # AVBD 1.0.19 封存维护工程规范入口
 
-当前真实运行基线为 **1.0.19 / ebc9eea3b6434357ba3c05f69327af89**，见 [BASELINE.md](BASELINE.md)。功能开发暂停，WP10-04 及所有后续工作包继续暂停；等待主控知识库及认知整理。基线封存不代表产品验收全部通过。下文 1.0.18 来源说明保留历史身份。
+原始冻结维护基线为 **1.0.19 / ebc9eea3b6434357ba3c05f69327af89**，见 [BASELINE.md](BASELINE.md)，不等同于当前运行版本。2026-12-12 据部署回执正式运行 1.0.26；P2 已结项，P4 产品验收 FAIL，P4-R1 待授权，P3/P5 暂缓。最新事实及暂停点见 [knowledge/README.md](knowledge/README.md) 与 [阶段记录](knowledge/phase-records/2026-12-12-P2-Closure-P4-R1.md)。未明确授权不得恢复开发。原 WP10-04 及后续历史工作包仍暂停；下文 1.0.18 来源说明保留历史身份。
 
 本文件是以本目录为工作根的 Agent 规范发现入口。[governance/AGENTS.md](governance/AGENTS.md) 是工程执行规则的唯一权威来源，用户明确约束按其中 L0 执行。
 
