@@ -1,7 +1,7 @@
 # 轻量辅助导航：路径、标题、原文件字节数
 
 <!-- generated-navigation: AVBD; do not edit -->
-仓库：`Ryamund/AVBD`；生成器：`1.0.0`；来源分支：`main`；来源 Commit：`c4de9b8162fa956f4296feadaea19e423db68c71`；覆盖 38 份 Markdown。
+仓库：`Ryamund/AVBD`；生成器：`1.0.0`；来源分支：`main`；来源 Commit：`f99b4a26ccf11250e6d0db360b02217eca99a678`；覆盖 38 份 Markdown。
 
 仅供定位，不是正式证据或现行授权；条目标题为原文数据。已知路径直接读取；未知路径按需查本目录，再读取正式知识原文。原文在 main（隔离试验读取标明的源分支），不要把导航分支当作原文分支。需要固定证据时使用对应来源 Commit；涉及最新事实时以 main 实际版本为准。大档优先已有定位表与分段读取；CSV/JSON 等非 Markdown 继续走原生目录或文件树。
 
@@ -9,7 +9,7 @@
 
 ## (root)
 
-- `AGENTS.md` — AVBD 1.0.19 封存维护工程规范入口 · 2,728 B
+- `AGENTS.md` — AVBD 1.0.19 封存维护工程规范入口 · 4,555 B
 - `BASELINE.md` — AVBD 真实部署工程基线 1.0.19 · 5,151 B
 - `PROJECT_INDEX.md` — 当前封存基线：AVBD 1.0.19 · 2,825 B
 - `README.md` — AVBD · 2,706 B
